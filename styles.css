@@ -218,10 +218,38 @@ input:focus-visible {
 }
 
 .brand-title {
+  margin: 0;
   font-size: 13.5px;
   font-weight: 600;
   letter-spacing: 0.04em;
   color: var(--chrome-text);
+  line-height: 1.2;
+}
+
+.noscript-banner {
+  position: fixed;
+  inset: auto 16px 48px 16px;
+  z-index: 100;
+  max-width: 680px;
+  margin: 0 auto;
+  padding: 16px 20px;
+  background: #ffffff;
+  border: 1px solid var(--chrome-border);
+  border-radius: 10px;
+  box-shadow: 0 12px 32px rgba(16, 42, 27, 0.16);
+  color: var(--chrome-text);
+  font-size: 14px;
+  line-height: 1.6;
+}
+
+.noscript-banner h2 {
+  margin: 0 0 6px;
+  font-size: 16px;
+  color: var(--accent);
+}
+
+.noscript-banner p {
+  margin: 0;
 }
 
 /* 考科模式切換（國寫 / 英文） */

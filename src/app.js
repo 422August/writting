@@ -346,6 +346,10 @@ function applyPrefs() {
   document.body.dataset.ink = state.prefs.ink;
   document.body.classList.toggle('show-guides', state.prefs.showGuides);
   document.body.classList.toggle('show-eng-guides', state.prefs.showEngGuides);
+  document.title =
+    state.mode === 'en'
+      ? '學測英文作文答題卷 — 線上橫式作文紙與 A3 列印'
+      : '學測國寫與英文答題卷 — 線上直式作文稿紙與 A3 列印';
 
   document.querySelectorAll('[data-mode-opt]').forEach((el) => {
     const active = el.dataset.modeOpt === state.mode;

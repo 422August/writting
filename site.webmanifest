@@ -1,0 +1,31 @@
+{
+  "name": "學測國寫與英文答題卷 — 線上直式作文稿紙",
+  "short_name": "學測稿紙",
+  "description": "擬真大考中心 A3 橫式版面，支援學測國寫直式 38×22（836 格）雙面稿紙與學測英文作文第 3–4 頁橫式作答區，內建計時器、標點避頭、即時字數統計與 A3 PDF 列印。",
+  "lang": "zh-Hant-TW",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "landscape",
+  "background_color": "#dde2df",
+  "theme_color": "#007d39",
+  "icons": [
+    {
+      "src": "./favicon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    },
+    {
+      "src": "./apple-touch-icon.png",
+      "sizes": "180x180",
+      "type": "image/png"
+    },
+    {
+      "src": "./icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    }
+  ]
+}
