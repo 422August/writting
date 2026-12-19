@@ -1,0 +1,2028 @@
+/* ==========================================================================
+   學測國寫答題卷 — 視覺設計與排版系統
+   ========================================================================== */
+
+:root {
+  /* 官方答題卷印刷色（取樣自大考中心 114 學測國寫答題卷 PDF） */
+  --ceec-green: #00a84d;
+  --ceec-green-line: #00b050;
+  --ceec-green-soft: rgba(0, 176, 80, 0.14);
+  --ceec-red: #e60000;
+  --ceec-ink-print: #151515;
+  --paper-bg: #ffffff;
+
+  /* 桌面與工具列介面色（冷調霧灰製圖墊 + 沉穩墨綠控制列，襯托官方綠格白紙） */
+  --desk-bg: #dde2df;
+  --desk-dot: rgba(24, 46, 33, 0.065);
+  --chrome-bg: #f6f8f7;
+  --chrome-border: #c7d0cb;
+  --chrome-text: #161d19;
+  --chrome-muted: #454f49;
+  --chrome-hover: #e5ebe7;
+  --chrome-active-bg: #daf0e3;
+  --chrome-active-text: #00612b;
+  --chrome-active-border: #7cc99c;
+  --accent: #007d39;
+  --accent-hover: #00652d;
+  --danger: #b42318;
+
+  /* 稿紙幾何（嚴格對齊 A3 橫式 1190.52 × 841.92 pt） */
+  --sheet-w: 1190px;
+  --sheet-h: 842px;
+  --sheet-scale: 1;
+
+  --grid-left: 56px;
+  --grid-top: 146px;
+  --grid-w: 1048px;
+  --grid-h: 623px;
+  --cols: 38;
+  --rows: 22;
+  --cell-w: calc(var(--grid-w) / var(--cols)); /* 27.5789px */
+  --cell-h: calc(var(--grid-h) / var(--rows)); /* 28.3182px */
+
+  /* 字體設定 */
+  --font-ui: "Noto Sans TC", "Noto Sans CJK TC", "PingFang TC", "Microsoft JhengHei", system-ui, sans-serif;
+  --font-print: "PMingLiU", "新細明體", "Noto Serif TC", "AR PL UMing TW", "Songti TC", serif;
+  --font-kai: "LXGW WenKai TC", "BiauKai", "DFKai-SB", "標楷體", "AR PL UKai TW", "Kaiti TC", serif;
+  --font-serif: "Noto Serif TC", "PMingLiU", "新細明體", "AR PL UMing TW", "Songti TC", serif;
+  --font-sans: "Noto Sans TC", "Noto Sans CJK TC", "PingFang TC", "Microsoft JhengHei", sans-serif;
+
+  /* 目前選用的書寫字體與筆色 */
+  --essay-font: var(--font-kai);
+  --essay-ink: #171717;
+  --caret-color: #007f3a;
+
+  /* 英文作文書寫字體（依字體切換自動對應） */
+  --eng-font-hand: "Kalam", "Segoe Print", "Bradley Hand", cursive;
+  --eng-font-serif: "Lora", "Georgia", "Times New Roman", serif;
+  --eng-font-sans: "Noto Sans TC", "Inter", system-ui, sans-serif;
+  --eng-font: var(--eng-font-hand);
+
+  /* 官方英文答題卷配色（取樣自大考中心 115 學測英文答題卷 PDF） */
+  --eng-rule: #f09f9f;
+  --eng-rule-soft: rgba(240, 159, 159, 0.45);
+  --eng-line-h: 32px;
+
+  /* 層級 */
+  --toolbar-h: 50px;
+  --statusbar-h: 34px;
+}
+
+body[data-font="kai"] {
+  --essay-font: var(--font-kai);
+  --eng-font: var(--eng-font-hand);
+}
+body[data-font="serif"] {
+  --essay-font: var(--font-serif);
+  --eng-font: var(--eng-font-serif);
+}
+body[data-font="sans"] {
+  --essay-font: var(--font-sans);
+  --eng-font: var(--eng-font-sans);
+}
+
+/* 模式顯隱控制 */
+body[data-mode="zh"] .eng-only {
+  display: none !important;
+}
+body[data-mode="en"] .zh-only {
+  display: none !important;
+}
+
+body[data-ink="black"] {
+  --essay-ink: #171717;
+  --caret-color: #007f3a;
+}
+body[data-ink="blue"] {
+  --essay-ink: #1d3c68;
+  --caret-color: #1d3c68;
+}
+body[data-ink="pencil"] {
+  --essay-ink: #4a5054;
+  --caret-color: #3f464a;
+}
+
+/* ==========================================================================
+   Reset & Base
+   ========================================================================== */
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+[hidden] {
+  display: none !important;
+}
+
+html,
+body {
+  margin: 0;
+  padding: 0;
+  height: 100%;
+  height: 100dvh;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  font-family: var(--font-ui);
+  color: var(--chrome-text);
+  background: var(--desk-bg);
+  -webkit-font-smoothing: antialiased;
+}
+
+button,
+select,
+input,
+textarea {
+  font-family: inherit;
+  color: inherit;
+}
+
+button:focus-visible,
+select:focus-visible,
+input:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+/* 自訂捲軸（融入紙石色系） */
+.desk-scroller::-webkit-scrollbar {
+  width: 10px;
+  height: 10px;
+}
+.desk-scroller::-webkit-scrollbar-track {
+  background: rgba(0, 0, 0, 0.04);
+}
+.desk-scroller::-webkit-scrollbar-thumb {
+  background: rgba(34, 42, 36, 0.24);
+  border-radius: 999px;
+  border: 2px solid transparent;
+  background-clip: padding-box;
+}
+.desk-scroller::-webkit-scrollbar-thumb:hover {
+  background: rgba(34, 42, 36, 0.4);
+  border: 2px solid transparent;
+  background-clip: padding-box;
+}
+
+::selection {
+  background: rgba(0, 168, 77, 0.22);
+  color: #102a1b;
+}
+
+/* ==========================================================================
+   頂部工具列
+   ========================================================================== */
+.toolbar {
+  height: var(--toolbar-h);
+  padding: 0 12px;
+  background: var(--chrome-bg);
+  border-bottom: 1px solid var(--chrome-border);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  position: relative;
+  z-index: 40;
+  user-select: none;
+}
+
+.toolbar-left,
+.toolbar-center,
+.toolbar-right {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+.toolbar-center {
+  flex: 0 1 auto;
+  overflow-x: visible;
+}
+
+.brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding-right: 8px;
+  margin-right: 2px;
+  border-right: 1px solid var(--chrome-border);
+  color: #0b5d2f;
+  white-space: nowrap;
+}
+
+.brand-mark {
+  display: block;
+  flex-shrink: 0;
+}
+
+.brand-title {
+  font-size: 13.5px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  color: var(--chrome-text);
+}
+
+/* 考科模式切換（國寫 / 英文） */
+.mode-switch {
+  display: inline-flex;
+  background: #dce3df;
+  padding: 2.5px;
+  border-radius: 7px;
+  gap: 2px;
+  flex-shrink: 0;
+}
+
+.mode-btn {
+  appearance: none;
+  border: none;
+  background: transparent;
+  border-radius: 5px;
+  padding: 4px 9px;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--chrome-muted);
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background 140ms ease, color 140ms ease, box-shadow 140ms ease;
+}
+
+.mode-btn:hover {
+  color: var(--chrome-text);
+}
+
+.mode-btn.is-active {
+  background: var(--accent);
+  color: #ffffff;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.14);
+}
+
+/* 正面 / 背面 分頁切換 */
+.sheet-tabs {
+  display: inline-flex;
+  background: #e2e8e4;
+  padding: 3px;
+  border-radius: 7px;
+  gap: 2px;
+}
+
+.sheet-tab {
+  appearance: none;
+  border: none;
+  background: transparent;
+  border-radius: 5px;
+  padding: 4px 9px;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 12.5px;
+  font-weight: 500;
+  color: var(--chrome-muted);
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background 140ms ease, color 140ms ease, box-shadow 140ms ease;
+}
+
+.sheet-tab:hover {
+  color: var(--chrome-text);
+}
+
+.sheet-tab.is-active {
+  background: #ffffff;
+  color: var(--chrome-text);
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.1);
+}
+
+.tab-sub {
+  font-size: 11px;
+  color: var(--chrome-muted);
+}
+
+.tab-count {
+  font-size: 10.5px;
+  font-variant-numeric: tabular-nums;
+  padding: 1px 5px;
+  border-radius: 999px;
+  background: rgba(0, 0, 0, 0.06);
+  color: var(--chrome-muted);
+  min-width: 18px;
+  text-align: center;
+}
+
+.sheet-tab.is-active .tab-count {
+  background: var(--chrome-active-bg);
+  color: var(--chrome-active-text);
+}
+
+/* 工具列按鈕 */
+.tool-btn {
+  appearance: none;
+  border: 1px solid transparent;
+  background: transparent;
+  border-radius: 6px;
+  height: 30px;
+  padding: 0 8px;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 12.5px;
+  font-weight: 500;
+  color: var(--chrome-text);
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background 120ms ease, border-color 120ms ease, color 120ms ease;
+}
+
+.tool-btn:hover {
+  background: var(--chrome-hover);
+}
+
+.tool-btn.icon-only {
+  width: 30px;
+  padding: 0;
+  justify-content: center;
+}
+
+.tool-btn.is-toggle[aria-pressed="true"] {
+  background: var(--chrome-active-bg);
+  border-color: var(--chrome-active-border);
+  color: var(--chrome-active-text);
+}
+
+.tool-btn.primary-btn {
+  background: var(--accent);
+  color: #ffffff;
+  border-color: var(--accent);
+  padding: 0 11px;
+}
+
+.tool-btn.primary-btn:hover {
+  background: var(--accent-hover);
+  border-color: var(--accent-hover);
+}
+
+.glyph-icon {
+  font-family: var(--font-serif);
+  font-size: 13px;
+  line-height: 1;
+  letter-spacing: -0.15em;
+  margin-right: 1px;
+}
+
+.toolbar-sep {
+  width: 1px;
+  height: 18px;
+  background: var(--chrome-border);
+  margin: 0 2px;
+  flex-shrink: 0;
+}
+
+/* 字體切換分段控制 */
+.segmented {
+  display: inline-flex;
+  border: 1px solid var(--chrome-border);
+  border-radius: 6px;
+  overflow: hidden;
+  background: #edeae3;
+}
+
+.seg-btn {
+  appearance: none;
+  border: none;
+  background: transparent;
+  height: 28px;
+  width: 28px;
+  font-size: 12.5px;
+  cursor: pointer;
+  color: var(--chrome-muted);
+  transition: background 120ms ease, color 120ms ease;
+}
+
+.seg-btn[data-font-opt="kai"] {
+  font-family: var(--font-kai);
+  font-size: 13.5px;
+}
+.seg-btn[data-font-opt="serif"] {
+  font-family: var(--font-serif);
+}
+.seg-btn[data-font-opt="sans"] {
+  font-family: var(--font-sans);
+}
+
+.seg-btn:hover {
+  color: var(--chrome-text);
+}
+
+.seg-btn.is-active {
+  background: #ffffff;
+  color: var(--chrome-text);
+  font-weight: 600;
+  box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.04);
+}
+
+/* 筆色圓點 */
+.ink-group {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 0 3px;
+}
+
+.ink-dot {
+  appearance: none;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  border: 2px solid transparent;
+  cursor: pointer;
+  padding: 0;
+  position: relative;
+  transition: transform 120ms ease, box-shadow 120ms ease;
+}
+
+.ink-dot[data-ink-opt="black"] {
+  background: #171717;
+}
+.ink-dot[data-ink-opt="blue"] {
+  background: #1d3c68;
+}
+.ink-dot[data-ink-opt="pencil"] {
+  background: #61686d;
+}
+
+.ink-dot:hover {
+  transform: scale(1.1);
+}
+
+.ink-dot.is-active {
+  box-shadow: 0 0 0 2px var(--chrome-bg), 0 0 0 3.5px var(--accent);
+}
+
+/* 考試計時器 */
+.timer-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 30px;
+  padding: 0 6px;
+  border-radius: 6px;
+  border: 1px solid var(--chrome-border);
+  background: #ffffff;
+  font-variant-numeric: tabular-nums;
+}
+
+.timer-pill.is-running {
+  border-color: var(--chrome-active-border);
+  background: #f2fbf5;
+}
+
+.timer-pill.is-urgent {
+  border-color: #f3a6a0;
+  background: #fef3f2;
+  color: var(--danger);
+}
+
+.timer-toggle,
+.timer-reset {
+  appearance: none;
+  border: none;
+  background: transparent;
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  flex-shrink: 0;
+  border-radius: 4px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  color: var(--chrome-text);
+}
+
+.timer-toggle svg,
+.timer-reset svg {
+  display: block;
+  flex-shrink: 0;
+}
+
+.timer-toggle:hover,
+.timer-reset:hover {
+  background: rgba(0, 0, 0, 0.06);
+  color: var(--chrome-text);
+}
+
+.timer-display {
+  font-size: 12.5px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  min-width: 40px;
+  text-align: center;
+}
+
+/* Popover（符號盤 / 更多選單） */
+.popover-anchor {
+  position: relative;
+}
+
+.popover {
+  position: absolute;
+  top: calc(100% + 7px);
+  right: 0;
+  background: #ffffff;
+  border: 1px solid #d1cbc0;
+  border-radius: 9px;
+  box-shadow: 0 12px 32px rgba(20, 24, 21, 0.14), 0 2px 6px rgba(20, 24, 21, 0.06);
+  z-index: 60;
+}
+
+.punct-popover {
+  width: 256px;
+  padding: 10px;
+  right: auto;
+  left: 50%;
+  transform: translateX(-50%);
+}
+
+.popover-title {
+  font-size: 11px;
+  font-weight: 500;
+  color: var(--chrome-muted);
+  margin: 0 0 8px 2px;
+}
+
+.punct-grid {
+  display: grid;
+  grid-template-columns: repeat(6, 1fr);
+  gap: 4px;
+}
+
+.punct-key {
+  appearance: none;
+  border: 1px solid #e4dfd5;
+  background: #faf9f6;
+  border-radius: 5px;
+  height: 34px;
+  font-family: var(--font-serif);
+  font-size: 15px;
+  color: var(--chrome-text);
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: background 110ms ease, border-color 110ms ease;
+}
+
+.punct-key:hover {
+  background: var(--chrome-active-bg);
+  border-color: var(--chrome-active-border);
+  color: var(--chrome-active-text);
+}
+
+.menu-popover {
+  width: 196px;
+  padding: 5px;
+}
+
+.menu-item {
+  appearance: none;
+  border: none;
+  background: transparent;
+  width: 100%;
+  text-align: left;
+  padding: 8px 10px;
+  border-radius: 5px;
+  font-size: 13px;
+  color: var(--chrome-text);
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.menu-item:hover {
+  background: #f1eee8;
+}
+
+.menu-item.is-danger {
+  color: var(--danger);
+}
+
+.menu-item.is-danger:hover {
+  background: #fef3f2;
+}
+
+.menu-sep {
+  height: 1px;
+  background: #eae6dd;
+  margin: 4px 2px;
+}
+
+.menu-year-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 6px 10px;
+  font-size: 13px;
+  color: var(--chrome-text);
+}
+
+.menu-year-row select {
+  border: 1px solid var(--chrome-border);
+  border-radius: 5px;
+  padding: 3px 6px;
+  font-size: 12.5px;
+  background: #ffffff;
+}
+
+/* ==========================================================================
+   桌面畫布與縮放舞台
+   ========================================================================== */
+.desk {
+  flex: 1 1 auto;
+  min-height: 0;
+  background-color: var(--desk-bg);
+  background-image: radial-gradient(var(--desk-dot) 1px, transparent 1px);
+  background-size: 20px 20px;
+  position: relative;
+}
+
+.desk-scroller {
+  width: 100%;
+  height: 100%;
+  overflow: auto;
+  display: flex;
+  align-items: flex-start;
+  padding: 18px 24px 28px;
+  position: relative;
+}
+
+/* 單一隱藏輸入框（動態定位在目前游標格上，讓 OS IME 選字視窗貼齊游標） */
+.ime-input {
+  position: fixed;
+  top: -200px;
+  left: -200px;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  margin: 0;
+  border: none;
+  outline: none;
+  background: transparent;
+  color: transparent;
+  caret-color: transparent;
+  resize: none;
+  overflow: hidden;
+  opacity: 0.01;
+  font-size: 18px;
+  line-height: 1;
+  z-index: 30;
+  pointer-events: none;
+}
+
+/* 縮放容器（佔據實際縮放後長寬，避免捲軸異常） */
+.sheet-stage {
+  display: none;
+  width: calc(var(--sheet-w) * var(--sheet-scale));
+  height: calc(var(--sheet-h) * var(--sheet-scale));
+  position: relative;
+  flex-shrink: 0;
+  margin: 0 auto;
+}
+
+.sheet-stage.is-active {
+  display: block;
+}
+
+/* ==========================================================================
+   大考中心官方 A3 橫式答題卷（1190 × 842 px）
+   ========================================================================== */
+.sheet-paper {
+  width: var(--sheet-w);
+  height: var(--sheet-h);
+  position: relative;
+  background: var(--paper-bg);
+  transform: scale(var(--sheet-scale));
+  transform-origin: top left;
+  box-shadow:
+    0 20px 44px rgba(32, 30, 24, 0.16),
+    0 4px 12px rgba(32, 30, 24, 0.09),
+    0 0 0 1px rgba(0, 0, 0, 0.06);
+  font-family: var(--font-print);
+  color: var(--ceec-ink-print);
+  overflow: hidden;
+}
+
+/* 四角定位黑方塊 */
+.reg-mark {
+  position: absolute;
+  width: 13px;
+  height: 13px;
+  background: #0d0d0d;
+}
+.reg-tl { top: 28px; left: 34px; }
+.reg-tr { top: 28px; right: 34px; }
+.reg-bl { bottom: 26px; left: 34px; }
+.reg-br { bottom: 26px; right: 34px; }
+
+/* 右側直書正式卷名 */
+.sheet-official-title {
+  position: absolute;
+  top: 76px;
+  right: 14px;
+  writing-mode: vertical-rl;
+  text-orientation: upright;
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  font-family: var(--font-print);
+  font-size: 16.5px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  line-height: 1;
+  color: #141414;
+  white-space: nowrap;
+}
+
+.title-year-circle {
+  writing-mode: horizontal-tb;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  border: 1.5px solid #141414;
+  border-radius: 50%;
+  font-size: 11px;
+  font-weight: 700;
+  font-family: "Noto Serif TC", Georgia, serif;
+  letter-spacing: -0.04em;
+  margin: 2px 0;
+}
+
+/* 確認後考生簽名欄 */
+.sig-box {
+  position: absolute;
+  left: 608px;
+  top: 24px;
+  width: 222px;
+  height: 74px;
+  border: 1.25px solid #1a1a1a;
+  background: #ffffff;
+  display: flex;
+  flex-direction: column;
+}
+
+.sig-box-head {
+  height: 22px;
+  border-bottom: 1px solid #1a1a1a;
+  font-size: 11px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  letter-spacing: 0.04em;
+  white-space: nowrap;
+}
+
+.sig-box-body {
+  flex: 1;
+  display: flex;
+  min-height: 0;
+}
+
+.sig-label {
+  width: 50px;
+  border-right: 1px solid #1a1a1a;
+  font-size: 11px;
+  line-height: 1.25;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  letter-spacing: 0.01em;
+  flex-shrink: 0;
+}
+
+.sig-field {
+  appearance: none;
+  border: none;
+  background: transparent;
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-end;
+  padding: 2px 6px 3px;
+  cursor: pointer;
+  position: relative;
+  transition: background 120ms ease;
+}
+
+.sig-field:hover {
+  background: rgba(0, 176, 80, 0.05);
+}
+
+.sig-value {
+  font-family: var(--font-kai);
+  font-size: 20px;
+  line-height: 1.1;
+  color: #161616;
+  margin-bottom: auto;
+  margin-top: auto;
+  letter-spacing: 0.16em;
+}
+
+.sig-hint {
+  font-size: 11px;
+  color: var(--ceec-red);
+  font-weight: 700;
+  letter-spacing: 0.16em;
+  white-space: nowrap;
+}
+
+.sig-field.has-signature .sig-hint {
+  font-size: 9px;
+  opacity: 0.45;
+}
+
+.sig-footnote {
+  position: absolute;
+  left: 608px;
+  top: 103px;
+  width: 454px;
+  font-size: 9.2px;
+  line-height: 1.38;
+  color: #1c1c1c;
+  letter-spacing: 0.01em;
+}
+
+/* 應試號碼、條碼、姓名欄 */
+.barcode-box-wrap {
+  position: absolute;
+  left: 846px;
+  top: 9px;
+  width: 216px;
+}
+
+.barcode-box-label {
+  font-size: 9.5px;
+  line-height: 14px;
+  text-align: center;
+  letter-spacing: 0.01em;
+  margin-bottom: 1px;
+  white-space: nowrap;
+  color: #1a1a1a;
+}
+
+.barcode-box {
+  appearance: none;
+  width: 100%;
+  height: 74px;
+  border: 1.25px solid #1a1a1a;
+  background: #ffffff;
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  padding: 6px 14px;
+  transition: background 120ms ease;
+}
+
+.barcode-box:hover {
+  background: rgba(0, 176, 80, 0.05);
+}
+
+.mock-barcode {
+  width: 100%;
+  height: 30px;
+  display: block;
+}
+
+.barcode-meta {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-family: var(--font-ui);
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+  color: #202020;
+  letter-spacing: 0.04em;
+}
+
+/* 紅色「從此寫起」指示 */
+.start-here {
+  position: absolute;
+  left: 1084px;
+  top: 76px;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  pointer-events: none;
+}
+
+.start-here-text {
+  display: flex;
+  flex-direction: row-reverse;
+  gap: 3px;
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 1.12;
+  color: var(--ceec-red);
+  margin-left: 18px;
+}
+
+.start-here-arrow {
+  margin-top: -12px;
+  margin-left: -1px;
+}
+
+/* 右側「第一/二大題作答區」標題 */
+.side-section-label {
+  position: absolute;
+  left: 1126px;
+  top: 146px;
+  writing-mode: vertical-rl;
+  text-orientation: upright;
+  font-size: 18px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  line-height: 1;
+  color: #141414;
+}
+
+/* 右側直書注意事項（兩欄整齊排列，避免覆蓋標題或裁切） */
+.side-notes {
+  position: absolute;
+  left: 1117px;
+  top: 292px;
+  width: 36px;
+  height: 492px;
+  writing-mode: vertical-rl;
+  text-orientation: upright;
+  font-size: 7.7px;
+  line-height: 1.35;
+  letter-spacing: 0;
+  color: #1c1c1c;
+}
+
+.side-notes span {
+  display: inline;
+}
+
+.upright-num {
+  font-style: normal;
+  text-combine-upright: all;
+  -webkit-text-combine: horizontal;
+  font-family: "Noto Serif TC", Georgia, serif;
+}
+
+/* 左側紅色「背面為第二大題作答區」 */
+.flip-hint {
+  position: absolute;
+  left: 16px;
+  top: 562px;
+  writing-mode: vertical-rl;
+  text-orientation: upright;
+  font-size: 12.5px;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  color: var(--ceec-red);
+}
+
+/* 背面左側「裝訂區 切勿作答」 */
+.binding-zone {
+  position: absolute;
+  left: 14px;
+  top: 308px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  font-size: 22px;
+  font-weight: 600;
+  color: #141414;
+  line-height: 1;
+}
+
+/* ==========================================================================
+   欄號（1–38 由右至左）與行號（5 / 10 / 15 / 20）
+   ========================================================================== */
+.col-nums {
+  position: absolute;
+  left: var(--grid-left);
+  width: var(--grid-w);
+  height: 14px;
+  display: flex;
+  flex-direction: row-reverse;
+  pointer-events: none;
+}
+
+.col-nums-top {
+  top: calc(var(--grid-top) - 14px);
+}
+
+.col-nums-bottom {
+  top: calc(var(--grid-top) + var(--grid-h) + 2px);
+}
+
+.col-num {
+  width: var(--cell-w);
+  height: 14px;
+  font-family: "Noto Serif TC", Georgia, serif;
+  font-size: 9.5px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  color: var(--ceec-green);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  line-height: 1;
+}
+
+.row-nums {
+  position: absolute;
+  top: var(--grid-top);
+  height: var(--grid-h);
+  width: 20px;
+  pointer-events: none;
+}
+
+.row-nums-right {
+  left: calc(var(--grid-left) + var(--grid-w) + 1px);
+}
+
+.row-nums-left {
+  left: calc(var(--grid-left) - 21px);
+}
+
+.row-num {
+  position: absolute;
+  width: 100%;
+  height: var(--cell-h);
+  font-family: "Noto Serif TC", Georgia, serif;
+  font-size: 10px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  color: var(--ceec-green);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+/* ==========================================================================
+   38 × 22 直式稿紙互動區
+   ========================================================================== */
+.grid-viewport {
+  position: absolute;
+  left: var(--grid-left);
+  top: var(--grid-top);
+  width: var(--grid-w);
+  height: var(--grid-h);
+  cursor: text;
+  user-select: none;
+  touch-action: none;
+}
+
+/* 淡綠色官方浮水印 */
+.watermark-layer {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 1;
+}
+
+.watermark-col {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-evenly;
+  align-items: center;
+  color: rgba(0, 176, 80, 0.14);
+  font-family: var(--font-sans);
+  font-size: 112px;
+  font-weight: 500;
+  line-height: 1;
+}
+
+.wm-right {
+  /* 對齊第 11–14 行（由右算起） */
+  right: calc(var(--cell-w) * 10);
+  width: calc(var(--cell-w) * 4);
+}
+
+.wm-left {
+  /* 對齊第 23–26 行（由右算起） */
+  right: calc(var(--cell-w) * 22);
+  width: calc(var(--cell-w) * 4);
+}
+
+/* 選用：參考行數線（第一大題 4 行 / 23 行） */
+.guide-layer {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 2;
+  display: none;
+}
+
+body.show-guides .guide-layer {
+  display: block;
+}
+
+.guide-marker {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  border-left: 1.5px dashed rgba(202, 138, 4, 0.72);
+  pointer-events: none;
+}
+
+.guide-tag {
+  position: absolute;
+  top: -28px;
+  left: -1px;
+  transform: translateX(-50%);
+  background: #fef9c3;
+  border: 1px solid #eab308;
+  color: #854d0e;
+  font-family: var(--font-ui);
+  font-size: 9.5px;
+  font-weight: 600;
+  padding: 1px 5px;
+  border-radius: 3px;
+  white-space: nowrap;
+}
+
+/* 綠色精準格線 */
+.grid-lines {
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  pointer-events: none;
+  border: 1.25px solid var(--ceec-green-line);
+  background-image:
+    linear-gradient(to left, var(--ceec-green-line) 1px, transparent 1px),
+    linear-gradient(to bottom, var(--ceec-green-line) 1px, transparent 1px);
+  background-size: var(--cell-w) var(--cell-h);
+  background-position: right top;
+}
+
+/* 選取範圍底色層 */
+.selection-layer {
+  position: absolute;
+  inset: 0;
+  z-index: 4;
+  pointer-events: none;
+}
+
+.sel-rect {
+  position: absolute;
+  background: rgba(0, 176, 80, 0.19);
+  border-radius: 1px;
+}
+
+/* 文字渲染層 */
+.glyph-layer {
+  position: absolute;
+  inset: 0;
+  z-index: 5;
+  pointer-events: none;
+  font-family: var(--essay-font);
+  color: var(--essay-ink);
+}
+
+.glyph-cell {
+  position: absolute;
+  width: var(--cell-w);
+  height: var(--cell-h);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 20px;
+  line-height: 1;
+}
+
+.glyph-char {
+  display: block;
+  line-height: 1;
+  text-align: center;
+}
+
+/* 直排標點定位微調（依台灣教育部直書習慣） */
+.glyph-char.kind-punct-corner {
+  transform: translate(6px, -6px);
+  font-family: var(--font-serif);
+}
+
+.glyph-char.kind-punct-vertical {
+  font-family: var(--font-serif);
+  font-size: 19px;
+}
+
+.glyph-char.kind-punct-dash {
+  font-family: var(--font-serif);
+  font-size: 20px;
+  transform: scaleY(1.42);
+}
+
+.glyph-char.kind-punct-colon {
+  font-family: var(--font-serif);
+  transform: translate(3px, 0);
+}
+
+.glyph-char.kind-punct-upright {
+  font-family: var(--font-serif);
+  font-size: 19px;
+}
+
+.glyph-char.kind-ascii {
+  font-family: var(--font-ui);
+  font-size: 16px;
+  font-weight: 500;
+}
+
+/* 行末標點擠格（標點避頭開啟時） */
+.glyph-hanging {
+  position: absolute;
+  right: 1px;
+  bottom: 0px;
+  font-family: var(--font-serif);
+  font-size: 13px;
+  line-height: 1;
+  color: var(--essay-ink);
+  pointer-events: none;
+}
+
+/* IME 組字中預覽（注音／拼字／選字狀態） */
+.glyph-cell.is-composing {
+  background: rgba(0, 176, 80, 0.11);
+}
+
+.glyph-cell.is-composing::after {
+  content: "";
+  position: absolute;
+  top: 2px;
+  bottom: 2px;
+  right: 2px;
+  border-right: 1.75px dotted var(--accent);
+}
+
+/* 空白稿紙初始提示 */
+.empty-hint {
+  position: absolute;
+  top: 6px;
+  right: 3px;
+  width: var(--cell-w);
+  writing-mode: vertical-rl;
+  text-orientation: upright;
+  font-family: var(--font-kai);
+  font-size: 16px;
+  letter-spacing: 0.16em;
+  color: #2f7550;
+  pointer-events: none;
+  z-index: 6;
+  transition: opacity 160ms ease;
+}
+
+.grid-viewport.has-content .empty-hint {
+  opacity: 0;
+}
+
+/* 直排游標（水平墨條位於下一字元格子的頂部） */
+.caret-el {
+  position: absolute;
+  width: calc(var(--cell-w) - 6px);
+  height: 2.5px;
+  border-radius: 2px;
+  background: var(--caret-color);
+  z-index: 7;
+  pointer-events: none;
+  opacity: 0;
+}
+
+.grid-viewport.is-focused .caret-el {
+  opacity: 1;
+  animation: caret-blink 1.05s steps(1, end) infinite;
+}
+
+@keyframes caret-blink {
+  0%, 49% { opacity: 1; }
+  50%, 100% { opacity: 0; }
+}
+
+/* 超出 836 格警示徽章 */
+.overflow-badge {
+  position: absolute;
+  left: 56px;
+  top: 118px;
+  background: #fef3f2;
+  border: 1px solid #f5b5b0;
+  color: var(--danger);
+  font-family: var(--font-ui);
+  font-size: 11.5px;
+  font-weight: 600;
+  padding: 2px 8px;
+  border-radius: 4px;
+}
+
+/* ==========================================================================
+   英文作文模式：官方 115 學測英文答題卷 A3 雙頁攤開（第 3 頁 + 第 4 頁）
+   ========================================================================== */
+.sheet-eng-spread {
+  display: flex;
+  background: #ffffff;
+  position: relative;
+}
+
+.eng-fold-line {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 50%;
+  width: 0;
+  border-left: 1px dashed rgba(0, 0, 0, 0.14);
+  pointer-events: none;
+  z-index: 4;
+}
+
+.eng-fold-line::before,
+.eng-fold-line::after {
+  content: "";
+  position: absolute;
+  left: -4px;
+  width: 7px;
+  height: 2px;
+  background: #141414;
+}
+.eng-fold-line::before { top: 26px; }
+.eng-fold-line::after { bottom: 26px; }
+
+.eng-half {
+  width: 595px;
+  height: 842px;
+  position: relative;
+  flex-shrink: 0;
+  font-family: var(--font-print);
+  color: #141414;
+}
+
+/* 各半頁四角定位黑方塊 */
+.eng-reg {
+  position: absolute;
+  width: 11px;
+  height: 11px;
+  background: #0d0d0d;
+}
+.eng-reg-tl { top: 24px; left: 32px; }
+.eng-reg-tr { top: 24px; right: 32px; }
+.eng-reg-bl { bottom: 24px; left: 32px; }
+.eng-reg-br { bottom: 24px; right: 32px; }
+
+.eng-running-head {
+  position: absolute;
+  top: 23px;
+  left: 60px;
+  right: 60px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 11px;
+  letter-spacing: 0.04em;
+  color: #1f1f1f;
+}
+
+.eng-running-head em {
+  font-style: normal;
+  font-variant-numeric: tabular-nums;
+}
+
+.eng-running-foot {
+  position: absolute;
+  bottom: 22px;
+  left: 0;
+  right: 0;
+  text-align: center;
+  font-size: 11px;
+  letter-spacing: 0.06em;
+  color: #1f1f1f;
+}
+
+.eng-frame {
+  position: absolute;
+  top: 56px;
+  left: 42px;
+  width: 511px;
+  height: 731px;
+  border: 1.5px solid #141414;
+  background: #ffffff;
+  display: flex;
+  flex-direction: column;
+}
+
+/* 第 3 頁上方「題號 / 作答區」欄 */
+.eng-frame-header {
+  display: flex;
+  border-bottom: 1.25px solid #141414;
+  min-height: 44px;
+  flex-shrink: 0;
+}
+
+.eng-th-no {
+  width: 30px;
+  border-right: 1px solid #141414;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 12px;
+  font-weight: 600;
+  flex-shrink: 0;
+}
+
+.eng-th-body {
+  flex: 1;
+  padding: 2px 6px 4px;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+}
+
+.eng-th-title {
+  display: flex;
+  justify-content: center;
+  gap: 54px;
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--ceec-red);
+  line-height: 1.2;
+  margin-bottom: 1px;
+}
+
+.eng-th-note {
+  font-size: 7.4px;
+  line-height: 1.32;
+  color: #1c1c1c;
+  letter-spacing: -0.01em;
+}
+
+/* 二、英文作文 標題列 */
+.eng-prompt-row {
+  height: 30px;
+  display: flex;
+  align-items: flex-end;
+  gap: 14px;
+  padding: 0 8px 4px;
+  border-bottom: 1px solid var(--eng-rule);
+  flex-shrink: 0;
+}
+
+.eng-q-title {
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--ceec-red);
+  letter-spacing: 0.03em;
+}
+
+.eng-q-ink {
+  font-size: 11.5px;
+  font-weight: 700;
+  color: var(--ceec-red);
+  letter-spacing: 0.02em;
+}
+
+/* 紅線橫式輸入區 */
+.eng-lined-wrap {
+  position: relative;
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+}
+
+.eng-lined-p4 {
+  padding-top: 12px;
+}
+
+/* 可切換的左側行號 */
+.eng-line-nums {
+  position: absolute;
+  left: -20px;
+  top: 0;
+  width: 17px;
+  display: none;
+  flex-direction: column;
+  pointer-events: none;
+  font-family: "Noto Serif TC", Georgia, serif;
+  font-size: 9px;
+  font-variant-numeric: tabular-nums;
+  color: #b85c5c;
+  text-align: right;
+}
+
+.eng-lined-p4 .eng-line-nums {
+  top: 12px;
+}
+
+body.show-eng-guides .eng-line-nums {
+  display: flex;
+}
+
+.eng-line-num {
+  height: var(--eng-line-h);
+  line-height: var(--eng-line-h);
+  padding-top: 0;
+}
+
+/* 真實橫線圖層（與印刷紅線完全一致，避免依賴漸層背景） */
+.eng-rule-layer {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  overflow: hidden;
+  z-index: 1;
+}
+
+.eng-lined-p4 .eng-rule-layer {
+  top: 12px;
+}
+
+.eng-rule-row {
+  height: var(--eng-line-h);
+  border-bottom: 1px solid var(--eng-rule);
+}
+
+/* 專屬列印層（只在 @media print 顯示，徹底避開 <textarea> 在瀏覽器列印時斷線、錯位、裁字的問題） */
+.eng-print-layer {
+  display: none;
+  position: relative;
+  z-index: 3;
+  width: 100%;
+  height: 100%;
+  background: transparent;
+}
+
+.eng-print-row {
+  height: var(--eng-line-h);
+  line-height: var(--eng-line-h);
+  padding: 0 12px;
+  border-bottom: 0.9px solid #ea9393;
+  font-family: var(--eng-font);
+  font-size: 16.5px;
+  color: var(--essay-ink);
+  white-space: pre;
+  overflow: hidden;
+  box-sizing: border-box;
+}
+
+body[data-font="kai"] .eng-print-row {
+  font-size: 18px;
+}
+body[data-font="serif"] .eng-print-row {
+  font-size: 15.8px;
+}
+body[data-font="sans"] .eng-print-row {
+  font-size: 15.2px;
+}
+
+.eng-textarea {
+  appearance: none;
+  border: none;
+  outline: none;
+  resize: none;
+  width: 100%;
+  height: 100%;
+  padding: 0 12px;
+  margin: 0;
+  position: relative;
+  z-index: 2;
+  background: transparent;
+  font-family: var(--eng-font);
+  font-size: 16.5px;
+  line-height: var(--eng-line-h);
+  color: var(--essay-ink);
+  caret-color: var(--caret-color);
+  letter-spacing: 0.005em;
+  overflow-y: auto;
+  overflow-x: hidden;
+  tab-size: 4;
+}
+
+/* 第 3 頁預設不顯示捲軸，避免捲軸吃掉內文寬度造成排版跳動；溢位文字會自動換至第 4 頁 */
+#eng-input-p3 {
+  overflow-y: hidden;
+}
+
+body[data-font="kai"] .eng-textarea {
+  font-size: 18px;
+}
+
+body[data-font="serif"] .eng-textarea {
+  font-size: 15.8px;
+}
+
+body[data-font="sans"] .eng-textarea {
+  font-size: 15.2px;
+}
+
+.eng-textarea::placeholder {
+  color: #6b5555;
+  font-style: italic;
+}
+
+.eng-textarea:focus {
+  background-color: rgba(255, 248, 248, 0.25);
+}
+
+.eng-overflow-btn {
+  appearance: none;
+  position: absolute;
+  right: 10px;
+  bottom: 8px;
+  background: #fef3f2;
+  border: 1px solid #f0a49e;
+  color: var(--danger);
+  border-radius: 999px;
+  padding: 4px 10px;
+  font-family: var(--font-ui);
+  font-size: 11px;
+  font-weight: 600;
+  cursor: pointer;
+  box-shadow: 0 2px 6px rgba(180, 35, 24, 0.12);
+}
+
+.eng-overflow-btn:hover {
+  background: #fee4e2;
+}
+
+.eng-overflow-note {
+  position: absolute;
+  right: 10px;
+  bottom: 8px;
+  background: #fef3f2;
+  border: 1px solid #f0a49e;
+  color: var(--danger);
+  border-radius: 999px;
+  padding: 3px 10px;
+  font-family: var(--font-ui);
+  font-size: 11px;
+  font-weight: 600;
+  pointer-events: none;
+}
+
+.status-ok {
+  color: #006c30;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+/* ==========================================================================
+   底部狀態列
+   ========================================================================== */
+.statusbar {
+  height: var(--statusbar-h);
+  padding: 0 14px;
+  background: var(--chrome-bg);
+  border-top: 1px solid var(--chrome-border);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  font-size: 12px;
+  color: var(--chrome-muted);
+  user-select: none;
+  z-index: 40;
+  position: relative;
+}
+
+.status-left,
+.status-right {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  min-width: 0;
+}
+
+.status-item {
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+.status-item strong {
+  color: var(--chrome-text);
+  font-weight: 600;
+}
+
+.status-dot {
+  width: 3px;
+  height: 3px;
+  border-radius: 50%;
+  background: #b9b2a4;
+  flex-shrink: 0;
+}
+
+.status-warn {
+  color: var(--danger);
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.save-indicator {
+  font-size: 11.5px;
+  color: var(--chrome-muted);
+  white-space: nowrap;
+}
+
+.zoom-controls {
+  display: inline-flex;
+  align-items: center;
+  border: 1px solid var(--chrome-border);
+  border-radius: 5px;
+  background: #ffffff;
+  overflow: hidden;
+}
+
+.zoom-btn,
+.zoom-readout {
+  appearance: none;
+  border: none;
+  background: transparent;
+  height: 22px;
+  font-size: 11.5px;
+  color: var(--chrome-text);
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-variant-numeric: tabular-nums;
+}
+
+.zoom-btn {
+  width: 22px;
+}
+
+.zoom-readout {
+  padding: 0 7px;
+  border-left: 1px solid #e7e2d8;
+  border-right: 1px solid #e7e2d8;
+  min-width: 48px;
+}
+
+.zoom-btn:hover,
+.zoom-readout:hover {
+  background: #f1eee7;
+}
+
+/* ==========================================================================
+   Toast & 簡易對話框
+   ========================================================================== */
+.toast {
+  position: fixed;
+  bottom: 48px;
+  left: 50%;
+  transform: translateX(-50%);
+  background: #1d2620;
+  color: #f6f8f6;
+  font-size: 12.5px;
+  font-weight: 500;
+  padding: 7px 14px;
+  border-radius: 999px;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.22);
+  white-space: nowrap;
+  max-width: calc(100vw - 24px);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  z-index: 90;
+  pointer-events: none;
+}
+
+.inline-dialog {
+  position: fixed;
+  inset: 0;
+  background: rgba(20, 22, 19, 0.36);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 100;
+}
+
+.inline-dialog[hidden] {
+  display: none;
+}
+
+.inline-dialog-card {
+  width: 310px;
+  background: #ffffff;
+  border: 1px solid var(--chrome-border);
+  border-radius: 10px;
+  padding: 18px 20px;
+  box-shadow: 0 20px 50px rgba(0, 0, 0, 0.2);
+}
+
+.inline-dialog-title {
+  margin: 0 0 14px;
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--chrome-text);
+}
+
+.dialog-field {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  margin-bottom: 12px;
+  font-size: 12.5px;
+  color: var(--chrome-muted);
+}
+
+.dialog-field input {
+  border: 1px solid var(--chrome-border);
+  border-radius: 6px;
+  padding: 7px 10px;
+  font-size: 13.5px;
+  color: var(--chrome-text);
+}
+
+.dialog-field input:focus {
+  outline: none;
+  border-color: var(--accent);
+  box-shadow: 0 0 0 2px rgba(0, 130, 59, 0.14);
+}
+
+.dialog-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 6px;
+  margin-top: 16px;
+}
+
+/* ==========================================================================
+   響應式調整（較窄視窗保持工具列整潔不爆版）
+   ========================================================================== */
+@media (max-width: 1120px) {
+  .tab-sub {
+    display: none;
+  }
+  .toolbar-center .tool-btn span {
+    font-size: 12px;
+  }
+}
+
+@media (max-width: 900px) {
+  .toolbar {
+    height: auto;
+    min-height: var(--toolbar-h);
+    flex-wrap: wrap;
+    padding: 6px 10px;
+    gap: 6px;
+  }
+  .toolbar-center {
+    order: 3;
+    width: 100%;
+    overflow-x: auto;
+    padding-bottom: 2px;
+  }
+}
+
+@media (max-width: 600px) {
+  .save-indicator,
+  #stat-cursor,
+  .status-dot,
+  .stat-sub {
+    display: none;
+  }
+  .statusbar {
+    padding: 0 8px;
+    font-size: 11px;
+    gap: 6px;
+  }
+  .status-left {
+    gap: 8px;
+    overflow: hidden;
+  }
+  .brand-title {
+    display: none;
+  }
+  .timer-display {
+    min-width: 34px;
+    font-size: 11.5px;
+  }
+}
+
+/* ==========================================================================
+   列印樣式：真實 A3 橫式雙面答題卷 PDF 輸出
+   ========================================================================== */
+@page {
+  size: A3 landscape;
+  margin: 0;
+}
+
+@media print {
+  html,
+  body {
+    display: block !important;
+    width: 420mm !important;
+    height: auto !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    overflow: visible !important;
+    background: #ffffff !important;
+  }
+
+  .toolbar,
+  .statusbar,
+  .ime-input,
+  .toast,
+  .inline-dialog,
+  .caret-el,
+  .selection-layer,
+  .empty-hint,
+  .guide-layer,
+  .overflow-badge {
+    display: none !important;
+  }
+
+  .desk {
+    display: block !important;
+    flex: none !important;
+    height: auto !important;
+    min-height: 0 !important;
+    background: none !important;
+    margin: 0 !important;
+    padding: 0 !important;
+  }
+
+  .desk-scroller {
+    display: block !important;
+    width: auto !important;
+    height: auto !important;
+    overflow: visible !important;
+    margin: 0 !important;
+    padding: 0 !important;
+  }
+
+  .sheet-stage {
+    display: none !important;
+    position: relative !important;
+    width: 420mm !important;
+    height: 296.4mm !important; /* 留 0.6mm 容差，防止 Chromium 子像素進位多出一頁白紙 */
+    margin: 0 !important;
+    padding: 0 !important;
+    overflow: hidden !important;
+    break-inside: avoid !important;
+    page-break-inside: avoid !important;
+  }
+
+  body[data-mode="zh"] #stage-front,
+  body[data-mode="zh"] #stage-back,
+  body[data-mode="en"] #stage-eng {
+    display: block !important;
+  }
+
+  body[data-mode="zh"] #stage-back {
+    break-before: page !important;
+    page-break-before: always !important;
+  }
+
+  .eng-overflow-btn,
+  .eng-overflow-note,
+  .eng-line-nums,
+  .eng-rule-layer,
+  .eng-textarea {
+    display: none !important;
+  }
+
+  .eng-print-layer {
+    display: block !important;
+  }
+
+  /* 列印時避免 0.9px border 經過 scale() 被瀏覽器子像素吃掉：改以明確實線粗度呈現 */
+  .eng-print-row {
+    border-bottom: 1px solid #e98d8d !important;
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
+  }
+
+  .eng-prompt-row {
+    border-bottom: 1px solid #e98d8d !important;
+  }
+
+  .sheet-paper {
+    width: var(--sheet-w) !important;
+    height: var(--sheet-h) !important;
+    transform: scale(1.332) !important; /* 842px * 1.332 = 1121.5px <= 296.4mm */
+    transform-origin: top left !important;
+    box-shadow: none !important;
+    margin: 0 !important;
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
+  }
+
+  /* 英文作文列印改用原生 A3 滿版縮放，使用 CSS zoom 避免 Chromium transform 造成紅線間距不均與斷線 */
+  body[data-mode="en"] .sheet-eng-spread {
+    transform: none !important;
+    zoom: 1.332;
+  }
+}
