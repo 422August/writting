@@ -1,4 +1,4 @@
 User-agent: *
 Allow: /
 
-Sitemap: https://422august.github.io/writting/sitemap.xml
+Sitemap: https://writting.august0422.com/sitemap.xml
