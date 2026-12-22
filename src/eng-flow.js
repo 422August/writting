@@ -6,6 +6,8 @@
 
 export const ENG_P3_MAX_LINES = 20;
 export const ENG_P4_MAX_LINES = 22;
+// 官方 A3 英文答題卷單欄內文寬度：.eng-frame (511px) - 左右 padding (12px * 2) = 487px
+export const ENG_A3_CONTENT_WIDTH = 487;
 
 let measureEl = null;
 
@@ -29,18 +31,20 @@ function ensureMeasureEl() {
   return el;
 }
 
-function syncMeasureStyle(ta) {
+function syncMeasureStyle(ta, fixedContentWidth = null) {
   const cs = window.getComputedStyle(ta);
   const el = ensureMeasureEl();
   // 與 textarea 內文寬度完全一致（扣除左右 padding 與可能存在的垂直捲軸寬度）
   const padL = parseFloat(cs.paddingLeft) || 0;
   const padR = parseFloat(cs.paddingRight) || 0;
-  const contentWidth = Math.max(100, ta.clientWidth - padL - padR);
+  const contentWidth = fixedContentWidth
+    ? fixedContentWidth
+    : Math.max(100, ta.clientWidth - padL - padR);
 
   el.style.width = `${contentWidth}px`;
   el.style.padding = '0';
   el.style.fontFamily = cs.fontFamily;
-  el.style.fontSize = cs.fontSize;
+  el.style.fontSize = fixedContentWidth ? getDesktopEngFontSize() : cs.fontSize;
   el.style.fontWeight = cs.fontWeight;
   el.style.fontStyle = cs.fontStyle;
   el.style.letterSpacing = cs.letterSpacing;
@@ -49,14 +53,22 @@ function syncMeasureStyle(ta) {
   return el;
 }
 
+function getDesktopEngFontSize() {
+  const font = document.body?.dataset?.font;
+  if (font === 'kai') return '18px';
+  if (font === 'serif') return '15.8px';
+  if (font === 'sans') return '15.2px';
+  return '16.5px';
+}
+
 /**
  * 將一段文字依照 textarea 的實際寬度與字體切分成瀏覽器顯示的每一行。
  * 回傳 [{ text: string, start: number, end: number }]
  * 其中 start / end 為對應原始字串的 UTF-16 索引。
  */
-export function wrapTextToVisualLines(text, ta) {
+export function wrapTextToVisualLines(text, ta, fixedContentWidth = null) {
   if (!text) return [];
-  const el = syncMeasureStyle(ta);
+  const el = syncMeasureStyle(ta, fixedContentWidth);
 
   // 逐段處理（保留硬換行 \n 與空白行）
   const paragraphs = text.split('\n');
@@ -126,8 +138,8 @@ export function wrapTextToVisualLines(text, ta) {
  * 檢查第 3 頁文字是否超出 20 行；若有超出，回傳分割點索引 splitIndex。
  * 不超出則回傳 null。
  */
-export function findP3OverflowSplit(p3Text, taP3, maxLines = ENG_P3_MAX_LINES) {
-  const lines = wrapTextToVisualLines(p3Text, taP3);
+export function findP3OverflowSplit(p3Text, taP3, maxLines = ENG_P3_MAX_LINES, fixedContentWidth = null) {
+  const lines = wrapTextToVisualLines(p3Text, taP3, fixedContentWidth);
   if (lines.length <= maxLines) return null;
 
   // 若剛好只是尾端有一個空行且總行數 = maxLines + 1，於換行處切開
@@ -153,13 +165,13 @@ export function findP3OverflowSplit(p3Text, taP3, maxLines = ENG_P3_MAX_LINES) {
 /**
  * 建立供列印用的雙頁視覺行資料（自動將第 3 頁超出 20 行的內容順移至第 4 頁，保證不裁字）。
  */
-export function buildEnglishPrintPages(p3Text, p4Text, taP3, taP4) {
-  const lines3 = wrapTextToVisualLines(p3Text, taP3);
+export function buildEnglishPrintPages(p3Text, p4Text, taP3, taP4, fixedContentWidth = null) {
+  const lines3 = wrapTextToVisualLines(p3Text, taP3, fixedContentWidth);
   const p3Lines = lines3.slice(0, ENG_P3_MAX_LINES).map((l) => l.text);
   const overflowFromP3 = lines3.slice(ENG_P3_MAX_LINES).map((l) => l.text);
 
   // 若第 3 頁尾端剛好是軟換行溢出的文字，接續到第 4 頁前方；否則直接獨立接第 4 頁
-  const p4LinesRaw = wrapTextToVisualLines(p4Text, taP4).map((l) => l.text);
+  const p4LinesRaw = wrapTextToVisualLines(p4Text, taP4, fixedContentWidth).map((l) => l.text);
   const combinedP4 = [...overflowFromP3, ...p4LinesRaw];
 
   const p4Lines = combinedP4.slice(0, ENG_P4_MAX_LINES);
