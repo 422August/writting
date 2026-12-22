@@ -10,6 +10,7 @@ import { SAMPLE_FRONT, SAMPLE_BACK, SAMPLE_ENG_P3, SAMPLE_ENG_P4 } from './sampl
 import {
   ENG_P3_MAX_LINES,
   ENG_P4_MAX_LINES,
+  ENG_A3_CONTENT_WIDTH,
   findP3OverflowSplit,
   buildEnglishPrintPages,
 } from './eng-flow.js';
@@ -101,8 +102,19 @@ let compositionData = '';
 let compositionRange = { start: 0, end: 0 };
 let isDragging = false;
 let dragAnchorIndex = 0;
+let touchTap = null;
+let mobileView = 'edit'; // 'edit' | 'sheet'（僅手機 ≤768px 國寫模式生效）
+let mobileComposing = false;
 let saveTimer = null;
 let toastTimer = null;
+
+function isMobileLayout() {
+  return window.matchMedia('(max-width: 768px)').matches;
+}
+
+function isCoarsePointer() {
+  return window.matchMedia('(pointer: coarse)').matches;
+}
 
 // 計時器狀態
 function examSecondsForMode(mode = state.mode) {
@@ -189,6 +201,43 @@ const inputCandNo = document.getElementById('input-cand-no');
 const inputCandName = document.getElementById('input-cand-name');
 
 const toastEl = document.getElementById('toast');
+
+// 手機版專用 DOM
+const mobileZhInput = document.getElementById('mobile-zh-input');
+const mobilePaperTitle = document.getElementById('mobile-paper-title');
+const mobilePaperCap = document.getElementById('mobile-paper-cap');
+const mobileCapFill = document.getElementById('mobile-cap-fill');
+const mobileZhOverflow = document.getElementById('mobile-zh-overflow');
+const btnMobilePreviewSheet = document.getElementById('btn-mobile-preview-sheet');
+
+const mBtnIndent = document.getElementById('m-btn-indent');
+const mBtnNewline = document.getElementById('m-btn-newline');
+const mBtnPunct = document.getElementById('m-btn-punct');
+const mBtnEngIndent = document.getElementById('m-btn-eng-indent');
+const mBtnEngNewline = document.getElementById('m-btn-eng-newline');
+const mBtnSpellcheck = document.getElementById('m-btn-spellcheck');
+const mBtnEngGuides = document.getElementById('m-btn-eng-guides');
+const mBtnHideKb = document.getElementById('m-btn-hide-kb');
+
+const sheetBackdrop = document.getElementById('sheet-backdrop');
+const punctCloseBtn = document.getElementById('punct-close-btn');
+const mobileSettingsSheet = document.getElementById('mobile-settings-sheet');
+const msheetCloseBtn = document.getElementById('msheet-close-btn');
+
+const mSetKinshoku = document.getElementById('m-set-kinshoku');
+const mSetAutoIndent = document.getElementById('m-set-auto-indent');
+const mSetGuides = document.getElementById('m-set-guides');
+const mSetEngGuides = document.getElementById('m-set-eng-guides');
+const mSetSpellcheck = document.getElementById('m-set-spellcheck');
+const mSelectYear = document.getElementById('m-select-year');
+
+const mActSig = document.getElementById('m-act-sig');
+const mActBarcode = document.getElementById('m-act-barcode');
+const mActLoadSample = document.getElementById('m-act-load-sample');
+const mActCopy = document.getElementById('m-act-copy');
+const mActExportTxt = document.getElementById('m-act-export-txt');
+const mActPrint = document.getElementById('m-act-print');
+const mActClear = document.getElementById('m-act-clear');
 
 function sheetEls(side) {
   return {
@@ -365,6 +414,15 @@ function applyPrefs() {
   engInputP3.spellcheck = state.prefs.spellcheck;
   engInputP4.spellcheck = state.prefs.spellcheck;
 
+  // 同步手機版快捷列與設定抽屜狀態
+  mSetKinshoku?.setAttribute('aria-pressed', String(state.prefs.kinshoku));
+  mSetAutoIndent?.setAttribute('aria-pressed', String(state.prefs.autoIndent));
+  mSetGuides?.setAttribute('aria-pressed', String(state.prefs.showGuides));
+  mSetEngGuides?.setAttribute('aria-pressed', String(state.prefs.showEngGuides));
+  mSetSpellcheck?.setAttribute('aria-pressed', String(state.prefs.spellcheck));
+  mBtnEngGuides?.setAttribute('aria-pressed', String(state.prefs.showEngGuides));
+  mBtnSpellcheck?.setAttribute('aria-pressed', String(state.prefs.spellcheck));
+
   document.querySelectorAll('[data-font-opt]').forEach((el) => {
     el.classList.toggle('is-active', el.dataset.fontOpt === state.prefs.font);
   });
@@ -377,44 +435,68 @@ function applyPrefs() {
     el.textContent = state.year;
   });
   selectYear.value = state.year;
+  if (mSelectYear) mSelectYear.value = state.year;
 
   sigValue.textContent = state.signature;
   sigField.classList.toggle('has-signature', Boolean(state.signature.trim()));
   candidateNoEl.textContent = state.candidateNo || '10040114';
   candidateNameEl.textContent = state.candidateName || '練習考生';
+  document.body.dataset.mobileView = mobileView;
+  document.body.dataset.engPage = state.activeEngPage;
 }
 
 // ============================================================================
 // 縮放計算（自動適應視窗寬度，支援手動微調）
 // ============================================================================
 function getEffectiveScale() {
+  if (isMobileLayout() && state.mode === 'en') {
+    return 1; // 手機英文作文為原生全寬單頁，不做 transform 縮放
+  }
   if (state.prefs.zoomMode === 'manual') {
     return state.prefs.manualZoom;
   }
-  const availW = Math.max(320, deskScroller.clientWidth - 48);
-  const availH = Math.max(260, deskScroller.clientHeight - 44);
+  const mobile = isMobileLayout();
+  const availW = Math.max(240, deskScroller.clientWidth - (mobile ? 20 : 48));
+  const availH = Math.max(220, deskScroller.clientHeight - (mobile ? 24 : 44));
   const fitW = availW / SHEET_W;
   const fitH = availH / SHEET_H;
-  // 窄螢幕上以寬度為主，避免整張稿紙小到無法閱讀；桌機則盡量完整塞進畫面
+  if (state.prefs.zoomMode === 'overview') {
+    return Math.max(0.25, Math.min(1, Number(fitW.toFixed(3))));
+  }
+  // 窄螢幕上以可閱讀字級為主（約 0.62x 以上）；桌機則盡量完整塞進畫面
   let scale = Math.min(fitW, fitH);
-  if (deskScroller.clientWidth < 760) {
+  if (mobile) {
+    scale = Math.max(0.62, fitW);
+  } else if (deskScroller.clientWidth < 760) {
     scale = Math.max(0.55, fitW);
   }
-  return Math.max(0.45, Math.min(1.5, Number(scale.toFixed(3))));
+  return Math.max(0.25, Math.min(1.5, Number(scale.toFixed(3))));
 }
 
 function updateZoom() {
   const scale = getEffectiveScale();
   document.documentElement.style.setProperty('--sheet-scale', String(scale));
-  btnZoomFit.textContent = `${Math.round(scale * 100)}%`;
+  btnZoomFit.textContent =
+    isMobileLayout() && state.prefs.zoomMode === 'overview'
+      ? '整頁'
+      : `${Math.round(scale * 100)}%`;
   btnZoomFit.title =
     state.prefs.zoomMode === 'fit'
-      ? '目前為適應視窗，點擊切換為 100%'
-      : '目前為手動縮放，點擊恢復適應視窗';
+      ? isMobileLayout()
+        ? '目前為舒適閱讀比例，點擊切換整頁總覽'
+        : '目前為適應視窗，點擊切換為 100%'
+      : state.prefs.zoomMode === 'overview'
+        ? '目前為整頁總覽，點擊切換為 100%'
+        : '目前為手動縮放，點擊恢復適應視窗';
   positionImeInput();
 }
 
 function scrollToStartEdge() {
+  if (isMobileLayout() && state.mode === 'en') {
+    deskScroller.scrollTop = 0;
+    deskScroller.scrollLeft = 0;
+    return;
+  }
   if (deskScroller.scrollWidth <= deskScroller.clientWidth + 4) return;
   // 國寫直式由右至左寫，預設捲到最右側（第 1 行）；英文由左至右寫，預設捲到最左側（第 3 頁）
   if (state.mode === 'en') {
@@ -450,25 +532,34 @@ function getActiveEngTextarea() {
 
 function setEngActivePage(page, shouldFocus = false) {
   state.activeEngPage = page === 'p4' ? 'p4' : 'p3';
+  document.body.dataset.engPage = state.activeEngPage;
   tabEngP3.classList.toggle('is-active', state.activeEngPage === 'p3');
   tabEngP3.setAttribute('aria-selected', String(state.activeEngPage === 'p3'));
   tabEngP4.classList.toggle('is-active', state.activeEngPage === 'p4');
   tabEngP4.setAttribute('aria-selected', String(state.activeEngPage === 'p4'));
-  if (shouldFocus) {
+  if (shouldFocus && !(isMobileLayout() && isCoarsePointer())) {
     const ta = getActiveEngTextarea();
     ta.focus({ preventScroll: true });
+    scrollToStartEdge();
+  } else if (shouldFocus) {
     scrollToStartEdge();
   }
   updateStatusBar();
 }
 
-function renderEnglishPrintLayer() {
+function getEngMeasureWidth(forceA3 = false) {
+  return forceA3 || isMobileLayout() ? ENG_A3_CONTENT_WIDTH : null;
+}
+
+function renderEnglishPrintLayer(forceA3 = false) {
   if (!engPrintP3 || !engPrintP4) return;
+  const fixedW = getEngMeasureWidth(forceA3);
   const { p3Lines, p4Lines, overflowCount } = buildEnglishPrintPages(
     state.english.p3,
     state.english.p4,
     engInputP3,
-    engInputP4
+    engInputP4,
+    fixedW
   );
 
   const f3 = document.createDocumentFragment();
@@ -498,12 +589,14 @@ let isRebalancingEng = false;
  * 當左頁（第 3 頁）超過 20 行時，自動將溢出的文字順移至右頁（第 4 頁）開頭，
  * 若游標原本位於溢出區段內，同步將焦點與游標帶往第 4 頁。
  */
-function rebalanceEnglishP3ToP4(moveFocusIfInTail = true) {
+function rebalanceEnglishP3ToP4(moveFocusIfInTail = true, forceA3 = false) {
   if (isRebalancingEng || state.mode !== 'en') return false;
+  // 手機單頁輸入模式下不於打字時自動強制跳頁，改於提示按鈕／列印時依真實 A3 寬度順移
+  if (isMobileLayout() && !forceA3 && moveFocusIfInTail) return false;
   const p3 = engInputP3.value;
   if (!p3) return false;
 
-  const split = findP3OverflowSplit(p3, engInputP3, ENG_P3_MAX_LINES);
+  const split = findP3OverflowSplit(p3, engInputP3, ENG_P3_MAX_LINES, getEngMeasureWidth(forceA3));
   if (!split) return false;
 
   isRebalancingEng = true;
@@ -559,8 +652,12 @@ function updateEnglishUI() {
   countEngP4.textContent = String(w4);
 
   const printInfo = state.mode === 'en' ? renderEnglishPrintLayer() : null;
-  const p3Overflow = Boolean(findP3OverflowSplit(state.english.p3, engInputP3, ENG_P3_MAX_LINES));
-  const p4Full = Boolean(printInfo && printInfo.overflowCount > 0) || engInputP4.scrollHeight > engInputP4.clientHeight + 8;
+  const p3Overflow = Boolean(
+    findP3OverflowSplit(state.english.p3, engInputP3, ENG_P3_MAX_LINES, getEngMeasureWidth())
+  );
+  const p4Full =
+    Boolean(printInfo && printInfo.overflowCount > 0) ||
+    (!isMobileLayout() && engInputP4.scrollHeight > engInputP4.clientHeight + 8);
   engOverflowP3.hidden = !p3Overflow;
   engOverflowP4.hidden = !p4Full;
 
@@ -658,6 +755,102 @@ function renderSheet(side) {
   }
 }
 
+function isMobileZhEdit() {
+  return isMobileLayout() && state.mode === 'zh' && mobileView === 'edit';
+}
+
+function updateMobileZhMeta(layout) {
+  if (!mobilePaperTitle || !mobilePaperCap || !mobileCapFill || !mobileZhOverflow) return;
+  const side = state.activeSheet;
+  mobilePaperTitle.textContent = side === 'front' ? '正面 · 第一大題作答區' : '背面 · 第二大題作答區';
+  const used = layout.rawCellsUsed;
+  const pct = Math.min(100, (used / MAX_CELLS) * 100);
+  mobileCapFill.style.width = `${pct.toFixed(1)}%`;
+  mobileCapFill.classList.toggle('is-warn', used >= Math.round(MAX_CELLS * 0.85) && layout.overflowCount === 0);
+  mobileCapFill.classList.toggle('is-over', layout.overflowCount > 0);
+  mobilePaperCap.classList.toggle('is-over', layout.overflowCount > 0);
+
+  const curCol = Math.min(COLS, layout.actualCols || 1);
+  mobilePaperCap.textContent =
+    layout.overflowCount > 0
+      ? `超出 ${layout.overflowCount} 字（上限 836 格）`
+      : `${used} / ${MAX_CELLS} 格 · 第 ${curCol} 行`;
+
+  if (layout.overflowCount > 0) {
+    mobileZhOverflow.hidden = false;
+    mobileZhOverflow.textContent = `已超出本頁 836 格上限（超出 ${layout.overflowCount} 字），建議切換「稿紙」確認行數。`;
+  } else {
+    mobileZhOverflow.hidden = true;
+  }
+}
+
+function syncMobileZhInput(forceCursorToEnd = false) {
+  if (!mobileZhInput || mobileComposing) return;
+  const text = state.sheets[state.activeSheet];
+  if (mobileZhInput.value !== text) {
+    mobileZhInput.value = text;
+    if (forceCursorToEnd) {
+      const end = text.length;
+      mobileZhInput.setSelectionRange(end, end);
+    }
+  }
+}
+
+function setMobileView(view, shouldFocus = false) {
+  mobileView = view === 'sheet' ? 'sheet' : 'edit';
+  document.body.dataset.mobileView = mobileView;
+  document.querySelectorAll('[data-mobile-view-opt]').forEach((btn) => {
+    const active = btn.dataset.mobileViewOpt === mobileView;
+    btn.classList.toggle('is-active', active);
+    btn.setAttribute('aria-pressed', String(active));
+  });
+
+  if (mobileView === 'edit') {
+    syncMobileZhInput(false);
+    if (shouldFocus && state.mode === 'zh') {
+      mobileZhInput?.focus({ preventScroll: true });
+    }
+  } else {
+    imeInput.value = state.sheets[state.activeSheet];
+    const len = imeInput.value.length;
+    imeInput.setSelectionRange(len, len);
+    updateZoom();
+    renderSheet(state.activeSheet);
+    requestAnimationFrame(() => {
+      scrollToStartEdge();
+    });
+  }
+}
+
+function scrollToCaretInDesk(col, row) {
+  if (state.mode !== 'zh' || isMobileZhEdit()) return;
+  if (document.activeElement !== imeInput) return;
+  const els = sheetEls(state.activeSheet);
+  if (!els.viewport || !deskScroller) return;
+  const vpRect = els.viewport.getBoundingClientRect();
+  const scRect = deskScroller.getBoundingClientRect();
+  if (vpRect.width === 0 || vpRect.height === 0) return;
+
+  const scaleX = vpRect.width / GRID_W;
+  const scaleY = vpRect.height / GRID_H;
+  const caretLeft = vpRect.right - (col + 1) * CELL_W * scaleX;
+  const caretRight = vpRect.right - col * CELL_W * scaleX;
+  const caretTop = vpRect.top + row * CELL_H * scaleY;
+  const caretBottom = caretTop + CELL_H * scaleY;
+  const pad = 28;
+
+  if (caretLeft < scRect.left + pad) {
+    deskScroller.scrollLeft -= scRect.left + pad - caretLeft;
+  } else if (caretRight > scRect.right - pad) {
+    deskScroller.scrollLeft += caretRight - (scRect.right - pad);
+  }
+  if (caretTop < scRect.top + pad) {
+    deskScroller.scrollTop -= scRect.top + pad - caretTop;
+  } else if (caretBottom > scRect.bottom - pad) {
+    deskScroller.scrollTop += caretBottom - (scRect.bottom - pad);
+  }
+}
+
 function renderSelectionAndCaret() {
   const side = state.activeSheet;
   const layout = layouts[side];
@@ -711,6 +904,7 @@ function renderSelectionAndCaret() {
   els.caretEl.style.opacity = document.activeElement === imeInput ? '' : '0';
 
   positionImeInput(clampedCol, clampedRow);
+  scrollToCaretInDesk(clampedCol, clampedRow);
 }
 
 function positionImeInput(forcedCol, forcedRow) {
@@ -772,6 +966,8 @@ function updateStatusBar() {
   } else {
     statWarn.hidden = true;
   }
+
+  updateMobileZhMeta(layout);
 }
 
 // ============================================================================
@@ -793,15 +989,17 @@ function switchMode(mode) {
     setEngActivePage(state.activeEngPage, false);
     updateZoom();
     requestAnimationFrame(() => {
-      // 載入舊草稿時，若第 3 頁原本超出 20 行，自動順移至第 4 頁
+      // 載入舊草稿時，若第 3 頁原本超出 20 行，自動順移至第 4 頁（手機不於切換時強跳）
       rebalanceEnglishP3ToP4(false);
       updateEnglishUI();
       scrollToStartEdge();
-      getActiveEngTextarea().focus({ preventScroll: true });
+      if (!(isMobileLayout() && isCoarsePointer())) {
+        getActiveEngTextarea().focus({ preventScroll: true });
+      }
     });
   } else {
     stageEng.classList.remove('is-active');
-    switchSheet(state.activeSheet);
+    switchSheet(state.activeSheet, false);
     updateZoom();
     requestAnimationFrame(scrollToStartEdge);
   }
@@ -819,7 +1017,7 @@ function switchMode(mode) {
 // ============================================================================
 // 正面／背面切換
 // ============================================================================
-function switchSheet(side) {
+function switchSheet(side, allowFocus = true) {
   if (side !== 'front' && side !== 'back') return;
   if (isComposing) {
     isComposing = false;
@@ -836,20 +1034,28 @@ function switchSheet(side) {
   stageFront.classList.toggle('is-active', side === 'front');
   stageBack.classList.toggle('is-active', side === 'back');
 
-  // 同步隱藏 textarea 內容到目前頁
+  // 同步隱藏 textarea 與手機撰寫區內容到目前頁
   imeInput.value = state.sheets[side];
   const end = imeInput.value.length;
   imeInput.setSelectionRange(end, end);
+  syncMobileZhInput(true);
 
   renderSheet(side);
   scheduleSave();
-  focusEditor();
+  if (allowFocus && !(isMobileLayout() && isCoarsePointer())) {
+    focusEditor();
+  }
 }
 
-function focusEditor() {
+function focusEditor(force = false) {
   if (!metaDialog.hidden) return;
+  if (!force && isMobileLayout() && isCoarsePointer()) return;
   if (state.mode === 'en') {
     getActiveEngTextarea().focus({ preventScroll: true });
+    return;
+  }
+  if (isMobileZhEdit() && mobileZhInput) {
+    mobileZhInput.focus({ preventScroll: true });
     return;
   }
   imeInput.focus({ preventScroll: true });
@@ -860,13 +1066,22 @@ function focusEditor() {
 // ============================================================================
 // 文字插入輔助（盡可能走 execCommand 以保留原生 Undo 堆疊）
 // ============================================================================
+function getActiveZhInput() {
+  return isMobileZhEdit() && mobileZhInput ? mobileZhInput : imeInput;
+}
+
 function insertTextAtCaret(snippet) {
-  focusEditor();
+  const target = getActiveZhInput();
+  target.focus({ preventScroll: true });
   const ok = typeof document.execCommand === 'function' && document.execCommand('insertText', false, snippet);
   if (!ok) {
-    const start = imeInput.selectionStart ?? imeInput.value.length;
-    const end = imeInput.selectionEnd ?? start;
-    imeInput.setRangeText(snippet, start, end, 'end');
+    const start = target.selectionStart ?? target.value.length;
+    const end = target.selectionEnd ?? start;
+    target.setRangeText(snippet, start, end, 'end');
+  }
+  if (target === mobileZhInput) {
+    syncFromMobileTextarea();
+  } else {
     syncFromTextarea();
   }
 }
@@ -875,8 +1090,47 @@ function syncFromTextarea() {
   if (isComposing) return;
   const side = state.activeSheet;
   state.sheets[side] = imeInput.value;
+  syncMobileZhInput(false);
   renderSheet(side);
   scheduleSave();
+}
+
+function syncFromMobileTextarea() {
+  if (!mobileZhInput || mobileComposing) return;
+  const side = state.activeSheet;
+  const text = mobileZhInput.value;
+  state.sheets[side] = text;
+  if (imeInput.value !== text) {
+    imeInput.value = text;
+  }
+  renderSheet(side);
+  scheduleSave();
+}
+
+if (mobileZhInput) {
+  mobileZhInput.addEventListener('compositionstart', () => {
+    mobileComposing = true;
+  });
+  mobileZhInput.addEventListener('compositionend', () => {
+    mobileComposing = false;
+    queueMicrotask(syncFromMobileTextarea);
+  });
+  mobileZhInput.addEventListener('input', (e) => {
+    if (e.isComposing || mobileComposing) return;
+    syncFromMobileTextarea();
+  });
+  mobileZhInput.addEventListener('keydown', (e) => {
+    if (e.isComposing || mobileComposing || e.keyCode === 229) return;
+    if (e.key === 'Tab') {
+      e.preventDefault();
+      insertTextAtCaret('\u3000\u3000');
+      return;
+    }
+    if (e.key === 'Enter' && state.prefs.autoIndent && !e.shiftKey && !e.ctrlKey && !e.metaKey) {
+      e.preventDefault();
+      insertTextAtCaret('\n\u3000\u3000');
+    }
+  });
 }
 
 // ============================================================================
@@ -997,7 +1251,7 @@ document.addEventListener('selectionchange', () => {
 });
 
 // ============================================================================
-// 稿紙滑鼠點擊與拖曳選取
+// 稿紙點擊與選取（滑鼠拖曳選取；觸控支援單指自由平移捲動、輕點定位游標）
 // ============================================================================
 function cellFromPointerEvent(e, viewport) {
   const rect = viewport.getBoundingClientRect();
@@ -1017,8 +1271,19 @@ for (const side of ['front', 'back']) {
   const vp = sheetEls(side).viewport;
 
   vp.addEventListener('pointerdown', (e) => {
-    if (e.button !== 0) return;
     if (side !== state.activeSheet) return;
+    if (e.pointerType === 'touch' || e.pointerType === 'pen') {
+      // 保留瀏覽器原生觸控滑動平移，僅在輕點（移動距離 < 10px）時定位游標
+      touchTap = {
+        x: e.clientX,
+        y: e.clientY,
+        pointerId: e.pointerId,
+        side,
+        moved: false,
+      };
+      return;
+    }
+    if (e.button !== 0) return;
     e.preventDefault();
     closeAllPopovers();
 
@@ -1030,13 +1295,21 @@ for (const side of ['front', 'back']) {
     dragAnchorIndex = idx;
     vp.setPointerCapture?.(e.pointerId);
 
-    focusEditor();
+    focusEditor(true);
     imeInput.setSelectionRange(idx, idx);
     renderSelectionAndCaret();
     updateStatusBar();
   });
 
   vp.addEventListener('pointermove', (e) => {
+    if (touchTap && touchTap.pointerId === e.pointerId) {
+      const dx = e.clientX - touchTap.x;
+      const dy = e.clientY - touchTap.y;
+      if (dx * dx + dy * dy > 100) {
+        touchTap.moved = true;
+      }
+      return;
+    }
     if (!isDragging || side !== state.activeSheet) return;
     const layout = layouts[side];
     const { col, row } = cellFromPointerEvent(e, vp);
@@ -1052,13 +1325,31 @@ for (const side of ['front', 'back']) {
   });
 
   vp.addEventListener('pointerup', (e) => {
+    if (touchTap && touchTap.pointerId === e.pointerId) {
+      const tap = touchTap;
+      touchTap = null;
+      if (!tap.moved && tap.side === state.activeSheet) {
+        closeAllPopovers();
+        const layout = layouts[side];
+        const { col, row } = cellFromPointerEvent(e, vp);
+        const idx = indexFromCell(col, row, imeInput.value, layout);
+        focusEditor(true);
+        imeInput.setSelectionRange(idx, idx);
+        renderSelectionAndCaret();
+        updateStatusBar();
+      }
+      return;
+    }
     if (!isDragging) return;
     isDragging = false;
     vp.releasePointerCapture?.(e.pointerId);
-    focusEditor();
+    focusEditor(true);
   });
 
-  vp.addEventListener('pointercancel', () => {
+  vp.addEventListener('pointercancel', (e) => {
+    if (touchTap && touchTap.pointerId === e.pointerId) {
+      touchTap = null;
+    }
     isDragging = false;
   });
 
@@ -1169,7 +1460,7 @@ for (const [pageKey, ta] of [['p3', engInputP3], ['p4', engInputP4]]) {
 }
 
 engOverflowP3.addEventListener('click', () => {
-  rebalanceEnglishP3ToP4(false);
+  rebalanceEnglishP3ToP4(false, true);
   updateEnglishUI();
   scheduleSave();
   setEngActivePage('p4', true);
@@ -1177,25 +1468,57 @@ engOverflowP3.addEventListener('click', () => {
   showToast('已自動將超出內容移至第 4 頁');
 });
 
-btnEngIndent.addEventListener('pointerdown', (e) => e.preventDefault());
-btnEngIndent.addEventListener('click', () => {
-  insertIntoEngTextarea(getActiveEngTextarea(), ENG_INDENT);
-});
-
-btnSpellcheck.addEventListener('click', () => {
+function toggleSpellcheck() {
   state.prefs.spellcheck = !state.prefs.spellcheck;
   applyPrefs();
   scheduleSave();
   showToast(state.prefs.spellcheck ? '已開啟英文拼字檢查' : '已關閉英文拼字檢查（考場模擬）');
   focusEditor();
-});
+}
 
-btnEngGuides.addEventListener('click', () => {
+function toggleEngGuides() {
   state.prefs.showEngGuides = !state.prefs.showEngGuides;
   applyPrefs();
   scheduleSave();
   focusEditor();
+}
+
+function toggleKinshoku() {
+  state.prefs.kinshoku = !state.prefs.kinshoku;
+  applyPrefs();
+  renderSheet('front');
+  renderSheet('back');
+  scheduleSave();
+  showToast(state.prefs.kinshoku ? '已開啟標點避頭（行末擠格）' : '已切換為嚴格一格一字');
+  focusEditor();
+}
+
+function toggleAutoIndent() {
+  state.prefs.autoIndent = !state.prefs.autoIndent;
+  applyPrefs();
+  scheduleSave();
+  showToast(state.prefs.autoIndent ? '已開啟換行自動空兩格' : '已關閉換行自動空兩格');
+  focusEditor();
+}
+
+function toggleGuides() {
+  state.prefs.showGuides = !state.prefs.showGuides;
+  applyPrefs();
+  updateStatusBar();
+  scheduleSave();
+  if (state.prefs.showGuides && state.activeSheet === 'back') {
+    showToast('行數參考線已顯示於正面（第一大題）');
+  }
+  focusEditor();
+}
+
+btnEngIndent.addEventListener('pointerdown', (e) => e.preventDefault());
+btnEngIndent.addEventListener('click', () => {
+  insertIntoEngTextarea(getActiveEngTextarea(), ENG_INDENT);
 });
+
+btnSpellcheck.addEventListener('click', toggleSpellcheck);
+btnEngGuides.addEventListener('click', toggleEngGuides);
 
 btnIndent.addEventListener('pointerdown', (e) => e.preventDefault());
 btnIndent.addEventListener('click', () => insertTextAtCaret('\u3000\u3000'));
@@ -1205,34 +1528,58 @@ btnNewline.addEventListener('click', () => {
   insertTextAtCaret(state.prefs.autoIndent ? '\n\u3000\u3000' : '\n');
 });
 
-btnKinshoku.addEventListener('click', () => {
-  state.prefs.kinshoku = !state.prefs.kinshoku;
-  applyPrefs();
-  renderSheet('front');
-  renderSheet('back');
-  scheduleSave();
-  showToast(state.prefs.kinshoku ? '已開啟標點避頭（行末擠格）' : '已切換為嚴格一格一字');
-  focusEditor();
+btnKinshoku.addEventListener('click', toggleKinshoku);
+btnAutoIndent.addEventListener('click', toggleAutoIndent);
+btnGuides.addEventListener('click', toggleGuides);
+
+// 手機檢視切換（撰寫 ↔ 稿紙）
+document.querySelectorAll('[data-mobile-view-opt]').forEach((btn) => {
+  btn.addEventListener('click', () => {
+    closeAllPopovers();
+    setMobileView(btn.dataset.mobileViewOpt, false);
+  });
+});
+btnMobilePreviewSheet?.addEventListener('click', () => setMobileView('sheet', false));
+
+// 手機快捷輸入工具列
+mBtnIndent?.addEventListener('pointerdown', (e) => e.preventDefault());
+mBtnIndent?.addEventListener('click', () => insertTextAtCaret('\u3000\u3000'));
+
+mBtnNewline?.addEventListener('pointerdown', (e) => e.preventDefault());
+mBtnNewline?.addEventListener('click', () => {
+  insertTextAtCaret(state.prefs.autoIndent ? '\n\u3000\u3000' : '\n');
 });
 
-btnAutoIndent.addEventListener('click', () => {
-  state.prefs.autoIndent = !state.prefs.autoIndent;
-  applyPrefs();
-  scheduleSave();
-  showToast(state.prefs.autoIndent ? '已開啟換行自動空兩格' : '已關閉換行自動空兩格');
-  focusEditor();
+document.querySelectorAll('[data-quick-punct]').forEach((btn) => {
+  btn.addEventListener('pointerdown', (e) => e.preventDefault());
+  btn.addEventListener('click', () => insertTextAtCaret(btn.dataset.quickPunct));
 });
 
-btnGuides.addEventListener('click', () => {
-  state.prefs.showGuides = !state.prefs.showGuides;
-  applyPrefs();
-  updateStatusBar();
-  scheduleSave();
-  if (state.prefs.showGuides && state.activeSheet === 'back') {
-    showToast('行數參考線已顯示於正面（第一大題）');
+mBtnEngIndent?.addEventListener('pointerdown', (e) => e.preventDefault());
+mBtnEngIndent?.addEventListener('click', () => {
+  insertIntoEngTextarea(getActiveEngTextarea(), ENG_INDENT);
+});
+
+mBtnEngNewline?.addEventListener('pointerdown', (e) => e.preventDefault());
+mBtnEngNewline?.addEventListener('click', () => {
+  insertIntoEngTextarea(getActiveEngTextarea(), state.prefs.autoIndent ? `\n${ENG_INDENT}` : '\n');
+});
+
+mBtnSpellcheck?.addEventListener('click', toggleSpellcheck);
+mBtnEngGuides?.addEventListener('click', toggleEngGuides);
+
+mBtnHideKb?.addEventListener('click', () => {
+  if (document.activeElement instanceof HTMLElement) {
+    document.activeElement.blur();
   }
-  focusEditor();
 });
+
+// 手機設定抽屜開關綁定
+mSetKinshoku?.addEventListener('click', toggleKinshoku);
+mSetAutoIndent?.addEventListener('click', toggleAutoIndent);
+mSetGuides?.addEventListener('click', toggleGuides);
+mSetEngGuides?.addEventListener('click', toggleEngGuides);
+mSetSpellcheck?.addEventListener('click', toggleSpellcheck);
 
 document.querySelectorAll('[data-font-opt]').forEach((btn) => {
   btn.addEventListener('click', () => {
@@ -1256,24 +1603,66 @@ document.querySelectorAll('[data-ink-opt]').forEach((btn) => {
   });
 });
 
-// Popover 控制
+// Popover 與手機底部抽屜控制
 function closeAllPopovers() {
   punctPopover.hidden = true;
   morePopover.hidden = true;
+  if (mobileSettingsSheet) mobileSettingsSheet.hidden = true;
+  if (sheetBackdrop) sheetBackdrop.hidden = true;
   btnPunct.setAttribute('aria-expanded', 'false');
   btnMore.setAttribute('aria-expanded', 'false');
+  mBtnPunct?.setAttribute('aria-expanded', 'false');
 }
 
-btnPunct.addEventListener('click', (e) => {
+function positionPunctPopover() {
+  if (isMobileLayout()) {
+    punctPopover.style.top = '';
+    punctPopover.style.left = '';
+    punctPopover.style.transform = '';
+    return;
+  }
+  const rect = btnPunct.getBoundingClientRect();
+  const popW = 268;
+  const centerX = rect.left + rect.width / 2;
+  const clampedLeft = Math.max(12 + popW / 2, Math.min(window.innerWidth - 12 - popW / 2, centerX));
+  punctPopover.style.top = `${Math.round(rect.bottom + 7)}px`;
+  punctPopover.style.left = `${Math.round(clampedLeft)}px`;
+  punctPopover.style.transform = 'translateX(-50%)';
+}
+
+function togglePunctSheet(triggerBtn, e) {
   e.stopPropagation();
   const next = punctPopover.hidden;
   closeAllPopovers();
-  punctPopover.hidden = !next;
-  btnPunct.setAttribute('aria-expanded', String(next));
-});
+  if (next) {
+    positionPunctPopover();
+    punctPopover.hidden = false;
+    triggerBtn.setAttribute('aria-expanded', 'true');
+    if (isMobileLayout() && sheetBackdrop) {
+      sheetBackdrop.hidden = false;
+    }
+  }
+}
+
+btnPunct.addEventListener('click', (e) => togglePunctSheet(btnPunct, e));
+mBtnPunct?.addEventListener('pointerdown', (e) => e.preventDefault());
+mBtnPunct?.addEventListener('click', (e) => togglePunctSheet(mBtnPunct, e));
+punctCloseBtn?.addEventListener('click', closeAllPopovers);
+msheetCloseBtn?.addEventListener('click', closeAllPopovers);
+sheetBackdrop?.addEventListener('click', closeAllPopovers);
 
 btnMore.addEventListener('click', (e) => {
   e.stopPropagation();
+  if (isMobileLayout() && mobileSettingsSheet) {
+    const next = mobileSettingsSheet.hidden;
+    closeAllPopovers();
+    if (next) {
+      mobileSettingsSheet.hidden = false;
+      if (sheetBackdrop) sheetBackdrop.hidden = false;
+      btnMore.setAttribute('aria-expanded', 'true');
+    }
+    return;
+  }
   const next = morePopover.hidden;
   closeAllPopovers();
   morePopover.hidden = !next;
@@ -1281,13 +1670,28 @@ btnMore.addEventListener('click', (e) => {
 });
 
 document.addEventListener('click', (e) => {
-  if (!e.target.closest('.popover-anchor')) {
+  if (
+    !e.target.closest('.popover-anchor') &&
+    !e.target.closest('#punct-popover') &&
+    !e.target.closest('#mobile-settings-sheet') &&
+    !e.target.closest('#m-btn-punct')
+  ) {
     closeAllPopovers();
   }
 });
 
-// 更多功能
-document.getElementById('act-load-sample').addEventListener('click', () => {
+document.addEventListener('keydown', (e) => {
+  if (e.key === 'Escape') {
+    if (!metaDialog.hidden) {
+      closeMetaDialog();
+      return;
+    }
+    closeAllPopovers();
+  }
+});
+
+// 共用功能動作（桌機「…」與手機底部抽屜共用）
+function handleLoadSample() {
   closeAllPopovers();
   if (state.mode === 'en') {
     const hasContent = state.english.p3.trim() || state.english.p4.trim();
@@ -1314,14 +1718,15 @@ document.getElementById('act-load-sample').addEventListener('click', () => {
   imeInput.value = state.sheets[state.activeSheet];
   const end = imeInput.value.length;
   imeInput.setSelectionRange(end, end);
+  syncMobileZhInput(true);
   renderSheet('front');
   renderSheet('back');
   scheduleSave();
   showToast('已載入第一、第二大題排版範例');
   focusEditor();
-});
+}
 
-document.getElementById('act-copy').addEventListener('click', async () => {
+async function handleCopyText() {
   closeAllPopovers();
   const text =
     state.mode === 'en'
@@ -1331,11 +1736,11 @@ document.getElementById('act-copy').addEventListener('click', async () => {
     await navigator.clipboard.writeText(text);
     showToast(state.mode === 'en' ? '已複製英文作文全文' : '已複製本頁純文字');
   } catch {
-    showToast('無法自動複製，請使用 Ctrl+A、Ctrl+C');
+    showToast('無法自動複製，請手動全選複製');
   }
-});
+}
 
-document.getElementById('act-export-txt').addEventListener('click', () => {
+function handleExportTxt() {
   closeAllPopovers();
   const isEn = state.mode === 'en';
   const content = isEn
@@ -1367,15 +1772,9 @@ document.getElementById('act-export-txt').addEventListener('click', () => {
   a.click();
   URL.revokeObjectURL(url);
   showToast('已匯出 .txt 草稿');
-});
+}
 
-selectYear.addEventListener('change', () => {
-  state.year = selectYear.value;
-  applyPrefs();
-  scheduleSave();
-});
-
-document.getElementById('act-clear').addEventListener('click', () => {
+function handleClearSheet() {
   closeAllPopovers();
   if (state.mode === 'en') {
     const p = state.activeEngPage;
@@ -1401,34 +1800,65 @@ document.getElementById('act-clear').addEventListener('click', () => {
   if (!window.confirm(`確定要清空${sideName}的所有文字嗎？`)) return;
   state.sheets[state.activeSheet] = '';
   imeInput.value = '';
+  syncMobileZhInput(true);
   renderSheet(state.activeSheet);
   scheduleSave();
   showToast(`已清空${sideName}`);
   focusEditor();
+}
+
+function handlePrint() {
+  closeAllPopovers();
+  if (state.mode === 'en') {
+    rebalanceEnglishP3ToP4(false, true);
+    renderEnglishPrintLayer(true);
+  }
+  window.print();
+}
+
+document.getElementById('act-load-sample').addEventListener('click', handleLoadSample);
+document.getElementById('act-copy').addEventListener('click', handleCopyText);
+document.getElementById('act-export-txt').addEventListener('click', handleExportTxt);
+document.getElementById('act-clear').addEventListener('click', handleClearSheet);
+btnPrint.addEventListener('click', handlePrint);
+
+mActLoadSample?.addEventListener('click', handleLoadSample);
+mActCopy?.addEventListener('click', handleCopyText);
+mActExportTxt?.addEventListener('click', handleExportTxt);
+mActClear?.addEventListener('click', handleClearSheet);
+mActPrint?.addEventListener('click', handlePrint);
+
+mActSig?.addEventListener('click', () => {
+  closeAllPopovers();
+  openMetaDialog('sig');
 });
+mActBarcode?.addEventListener('click', () => {
+  closeAllPopovers();
+  openMetaDialog('barcode');
+});
+
+function handleYearChange(val) {
+  state.year = val;
+  applyPrefs();
+  scheduleSave();
+}
+selectYear.addEventListener('change', () => handleYearChange(selectYear.value));
+mSelectYear?.addEventListener('change', () => handleYearChange(mSelectYear.value));
 
 // 列印 A3 雙面 PDF（列印前強制重建英文向量紅線行，確保與 Ctrl+P 同步）
 window.addEventListener('beforeprint', () => {
   if (state.mode === 'en') {
-    rebalanceEnglishP3ToP4(false);
-    renderEnglishPrintLayer();
+    rebalanceEnglishP3ToP4(false, true);
+    renderEnglishPrintLayer(true);
   }
-});
-
-btnPrint.addEventListener('click', () => {
-  closeAllPopovers();
-  if (state.mode === 'en') {
-    rebalanceEnglishP3ToP4(false);
-    renderEnglishPrintLayer();
-  }
-  window.print();
 });
 
 // 縮放控制
 btnZoomOut.addEventListener('click', () => {
   const cur = getEffectiveScale();
   state.prefs.zoomMode = 'manual';
-  state.prefs.manualZoom = Math.max(0.5, Number((cur - 0.1).toFixed(2)));
+  const minZoom = isMobileLayout() ? 0.25 : 0.5;
+  state.prefs.manualZoom = Math.max(minZoom, Number((cur - 0.1).toFixed(2)));
   updateZoom();
   scheduleSave();
 });
@@ -1442,13 +1872,25 @@ btnZoomIn.addEventListener('click', () => {
 });
 
 btnZoomFit.addEventListener('click', () => {
-  if (state.prefs.zoomMode === 'fit') {
-    state.prefs.zoomMode = 'manual';
-    state.prefs.manualZoom = 1;
+  if (isMobileLayout()) {
+    if (state.prefs.zoomMode === 'fit') {
+      state.prefs.zoomMode = 'overview';
+    } else if (state.prefs.zoomMode === 'overview') {
+      state.prefs.zoomMode = 'manual';
+      state.prefs.manualZoom = 1;
+    } else {
+      state.prefs.zoomMode = 'fit';
+    }
   } else {
-    state.prefs.zoomMode = 'fit';
+    if (state.prefs.zoomMode === 'fit') {
+      state.prefs.zoomMode = 'manual';
+      state.prefs.manualZoom = 1;
+    } else {
+      state.prefs.zoomMode = 'fit';
+    }
   }
   updateZoom();
+  requestAnimationFrame(scrollToStartEdge);
   scheduleSave();
 });
 
@@ -1546,9 +1988,48 @@ btnTimerReset.addEventListener('click', () => {
 });
 
 // ============================================================================
+// 手機虛擬鍵盤高度適配（visualViewport）
+// ============================================================================
+function setupVisualViewport() {
+  const syncViewport = () => {
+    const vv = window.visualViewport;
+    if (!vv) {
+      document.documentElement.style.setProperty('--app-h', '100dvh');
+      document.body.classList.remove('is-keyboard-open');
+      return;
+    }
+    const h = Math.round(vv.height);
+    document.documentElement.style.setProperty('--app-h', `${h}px`);
+    const keyboardOpen = isMobileLayout() && window.innerHeight - vv.height > 120;
+    document.body.classList.toggle('is-keyboard-open', keyboardOpen);
+    if (!punctPopover.hidden) {
+      positionPunctPopover();
+    }
+    if (state.mode === 'zh' && !isMobileZhEdit()) {
+      positionImeInput();
+    }
+  };
+
+  if (window.visualViewport) {
+    window.visualViewport.addEventListener('resize', syncViewport);
+    window.visualViewport.addEventListener('scroll', syncViewport);
+  }
+  window.addEventListener('resize', () => {
+    syncViewport();
+    updateZoom();
+    if (!punctPopover.hidden) {
+      positionPunctPopover();
+    }
+    if (state.mode === 'en') {
+      updateEnglishUI();
+    }
+  });
+  syncViewport();
+}
+
+// ============================================================================
 // 全域視窗事件與啟動
 // ============================================================================
-window.addEventListener('resize', updateZoom);
 deskScroller.addEventListener('scroll', () => positionImeInput(), { passive: true });
 
 buildStaticRulers();
@@ -1557,6 +2038,8 @@ engInputP4.value = state.english.p4;
 renderSheet('front');
 renderSheet('back');
 switchMode(state.mode);
+syncMobileZhInput(false);
 renderTimer();
+setupVisualViewport();
 updateZoom();
 requestAnimationFrame(scrollToStartEdge);

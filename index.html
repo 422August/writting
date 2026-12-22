@@ -2,7 +2,10 @@
 <html lang="zh-Hant-TW">
   <head>
     <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="default" />
     <title>學測國寫與英文答題卷 — 線上直式作文稿紙與 A3 列印</title>
     <meta
       name="description"
@@ -102,7 +105,7 @@
     />
     <link rel="stylesheet" href="./styles.css" />
   </head>
-  <body data-mode="zh" data-font="kai" data-ink="black">
+  <body data-mode="zh" data-font="kai" data-ink="black" data-mobile-view="edit" data-eng-page="p3">
     <!-- 頂部精簡工具列 -->
     <header class="toolbar" role="toolbar" aria-label="稿紙工具列">
       <div class="toolbar-left">
@@ -122,58 +125,65 @@
           <button type="button" class="mode-btn" data-mode-opt="en" aria-pressed="false">英文</button>
         </div>
 
-        <div class="sheet-tabs zh-only" role="tablist" aria-label="國寫答題卷面別">
-          <button
-            type="button"
-            class="sheet-tab is-active"
-            role="tab"
-            aria-selected="true"
-            data-sheet-tab="front"
-            id="tab-front"
-          >
-            <span>正面</span>
-            <span class="tab-sub">第一大題</span>
-            <span class="tab-count" id="count-front">0</span>
-          </button>
-          <button
-            type="button"
-            class="sheet-tab"
-            role="tab"
-            aria-selected="false"
-            data-sheet-tab="back"
-            id="tab-back"
-          >
-            <span>背面</span>
-            <span class="tab-sub">第二大題</span>
-            <span class="tab-count" id="count-back">0</span>
-          </button>
-        </div>
+        <div class="toolbar-subrow">
+          <div class="sheet-tabs zh-only" role="tablist" aria-label="國寫答題卷面別">
+            <button
+              type="button"
+              class="sheet-tab is-active"
+              role="tab"
+              aria-selected="true"
+              data-sheet-tab="front"
+              id="tab-front"
+            >
+              <span>正面</span>
+              <span class="tab-sub">第一大題</span>
+              <span class="tab-count" id="count-front">0</span>
+            </button>
+            <button
+              type="button"
+              class="sheet-tab"
+              role="tab"
+              aria-selected="false"
+              data-sheet-tab="back"
+              id="tab-back"
+            >
+              <span>背面</span>
+              <span class="tab-sub">第二大題</span>
+              <span class="tab-count" id="count-back">0</span>
+            </button>
+          </div>
 
-        <div class="sheet-tabs eng-only" role="tablist" aria-label="英文作文頁面導覽">
-          <button
-            type="button"
-            class="sheet-tab is-active"
-            role="tab"
-            aria-selected="true"
-            data-eng-tab="p3"
-            id="tab-eng-p3"
-          >
-            <span>第 3 頁</span>
-            <span class="tab-sub">起筆頁</span>
-            <span class="tab-count" id="count-eng-p3">0</span>
-          </button>
-          <button
-            type="button"
-            class="sheet-tab"
-            role="tab"
-            aria-selected="false"
-            data-eng-tab="p4"
-            id="tab-eng-p4"
-          >
-            <span>第 4 頁</span>
-            <span class="tab-sub">續寫頁</span>
-            <span class="tab-count" id="count-eng-p4">0</span>
-          </button>
+          <div class="sheet-tabs eng-only" role="tablist" aria-label="英文作文頁面導覽">
+            <button
+              type="button"
+              class="sheet-tab is-active"
+              role="tab"
+              aria-selected="true"
+              data-eng-tab="p3"
+              id="tab-eng-p3"
+            >
+              <span>第 3 頁</span>
+              <span class="tab-sub">起筆頁</span>
+              <span class="tab-count" id="count-eng-p3">0</span>
+            </button>
+            <button
+              type="button"
+              class="sheet-tab"
+              role="tab"
+              aria-selected="false"
+              data-eng-tab="p4"
+              id="tab-eng-p4"
+            >
+              <span>第 4 頁</span>
+              <span class="tab-sub">續寫頁</span>
+              <span class="tab-count" id="count-eng-p4">0</span>
+            </button>
+          </div>
+
+          <div class="mobile-view-switch zh-only" role="group" aria-label="手機檢視模式">
+            <button type="button" class="mview-btn is-active" data-mobile-view-opt="edit" aria-pressed="true">撰寫</button>
+            <button type="button" class="mview-btn" data-mobile-view-opt="sheet" aria-pressed="false">稿紙</button>
+          </div>
         </div>
       </div>
 
@@ -201,10 +211,6 @@
             <span class="glyph-icon" aria-hidden="true">「」</span>
             <span>符號</span>
           </button>
-          <div class="popover punct-popover" id="punct-popover" hidden role="dialog" aria-label="全形標點符號盤">
-            <div class="popover-title">點選插入全形標點</div>
-            <div class="punct-grid" id="punct-grid"></div>
-          </div>
         </div>
 
         <button type="button" class="tool-btn eng-only" id="btn-eng-indent" title="插入英文段落縮排（4 個空白，Tab）">
@@ -316,6 +322,36 @@
 
     <!-- 桌面畫布區（A3 答題卷） -->
     <main class="desk" id="desk">
+      <!-- 手機版國寫專用流暢撰寫區（≤768px 撰寫模式顯示，與 A3 稿紙即時雙向同步） -->
+      <section class="mobile-zh-editor-wrap" id="mobile-zh-editor-wrap" aria-label="手機版國寫撰寫區">
+        <div class="mobile-paper-card">
+          <div class="mobile-paper-head">
+            <div class="mobile-paper-meta">
+              <span class="mobile-paper-title" id="mobile-paper-title">正面 · 第一大題作答區</span>
+              <span class="mobile-paper-cap" id="mobile-paper-cap">0 / 836 格</span>
+            </div>
+            <button type="button" class="mobile-preview-link" id="btn-mobile-preview-sheet" title="切換至 A3 直式稿紙預覽">
+              看直式稿紙
+              <svg viewBox="0 0 16 16" width="12" height="12" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <polyline points="6 3.5 10.5 8 6 12.5" />
+              </svg>
+            </button>
+          </div>
+          <div class="mobile-cap-track" aria-hidden="true">
+            <div class="mobile-cap-fill" id="mobile-cap-fill"></div>
+          </div>
+          <textarea
+            id="mobile-zh-input"
+            class="mobile-zh-textarea"
+            aria-label="國寫作文輸入區（手機撰寫模式）"
+            placeholder="點此開始書寫… 內容會即時同步到直式 38×22 稿紙"
+            spellcheck="false"
+            autocomplete="off"
+          ></textarea>
+          <div class="mobile-overflow-banner" id="mobile-zh-overflow" hidden></div>
+        </div>
+      </section>
+
       <div class="desk-scroller" id="desk-scroller">
         <!-- 單一真實編輯器 textarea，會動態停駐在目前游標格子，讓系統選字框緊貼字元 -->
         <textarea
@@ -619,6 +655,35 @@
       </div>
     </main>
 
+    <!-- 手機版快速輸入工具列（≤768px 顯示，緊貼鍵盤上方） -->
+    <nav class="mobile-action-bar" id="mobile-action-bar" aria-label="手機快捷書寫工具">
+      <div class="mbar-scroll">
+        <button type="button" class="mbar-btn zh-only" id="m-btn-indent" title="空兩格">空兩格</button>
+        <button type="button" class="mbar-btn zh-only" id="m-btn-newline" title="換行">換行</button>
+        <button type="button" class="mbar-btn zh-only" id="m-btn-punct" aria-haspopup="dialog" aria-expanded="false" title="全形標點符號盤">
+          <span class="glyph-icon" aria-hidden="true">「」</span>
+          <span>符號</span>
+        </button>
+        <span class="mbar-sep zh-only" aria-hidden="true"></span>
+        <button type="button" class="mbar-btn mbar-punct zh-only" data-quick-punct="，" aria-label="插入逗號">，</button>
+        <button type="button" class="mbar-btn mbar-punct zh-only" data-quick-punct="。" aria-label="插入句號">。</button>
+        <button type="button" class="mbar-btn mbar-punct zh-only" data-quick-punct="、" aria-label="插入頓號">、</button>
+        <button type="button" class="mbar-btn mbar-punct zh-only" data-quick-punct="「" aria-label="插入左引號">「</button>
+        <button type="button" class="mbar-btn mbar-punct zh-only" data-quick-punct="」" aria-label="插入右引號">」</button>
+        <button type="button" class="mbar-btn mbar-punct zh-only" data-quick-punct="——" aria-label="插入破折號">──</button>
+
+        <button type="button" class="mbar-btn eng-only" id="m-btn-eng-indent" title="段落縮排（4 個空白）">段落縮排</button>
+        <button type="button" class="mbar-btn eng-only" id="m-btn-eng-newline" title="換行">換行</button>
+        <button type="button" class="mbar-btn is-toggle eng-only" id="m-btn-spellcheck" aria-pressed="false">拼字</button>
+        <button type="button" class="mbar-btn is-toggle eng-only" id="m-btn-eng-guides" aria-pressed="true">行號</button>
+      </div>
+      <button type="button" class="mbar-btn mbar-dismiss" id="m-btn-hide-kb" aria-label="收起鍵盤" title="收起鍵盤">
+        <svg viewBox="0 0 20 20" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <polyline points="5 8 10 13 15 8" />
+        </svg>
+      </button>
+    </nav>
+
     <!-- 底部狀態列 -->
     <footer class="statusbar" aria-label="字數與游標狀態">
       <div class="status-left">
@@ -639,6 +704,93 @@
         </div>
       </div>
     </footer>
+
+    <!-- 手機底部抽屜背景遮罩 -->
+    <div class="sheet-backdrop" id="sheet-backdrop" hidden></div>
+
+    <!-- 全形標點符號盤（桌機固定浮動於按鈕下方；手機改為底部抽屜，避免被工具列捲軸裁切） -->
+    <div class="popover punct-popover" id="punct-popover" hidden role="dialog" aria-label="全形標點符號盤">
+      <div class="sheet-handle" aria-hidden="true"></div>
+      <div class="popover-title-row">
+        <div class="popover-title">點選插入全形標點</div>
+        <button type="button" class="sheet-close-btn" id="punct-close-btn" aria-label="關閉標點符號盤">×</button>
+      </div>
+      <div class="punct-grid" id="punct-grid"></div>
+    </div>
+
+    <!-- 手機版設定與工具底部抽屜（≤768px 由右上角「⋯」開啟） -->
+    <div class="mobile-settings-sheet" id="mobile-settings-sheet" hidden role="dialog" aria-modal="true" aria-label="設定與更多功能">
+      <div class="sheet-handle" aria-hidden="true"></div>
+      <div class="msheet-header">
+        <h2 class="msheet-title">設定與工具</h2>
+        <button type="button" class="sheet-close-btn" id="msheet-close-btn" aria-label="關閉設定選單">×</button>
+      </div>
+      <div class="msheet-body">
+        <div class="msheet-group">
+          <div class="msheet-group-label">排版與顯示</div>
+          <div class="msheet-toggle-grid">
+            <button type="button" class="msheet-toggle zh-only" id="m-set-kinshoku" aria-pressed="true">標點避頭</button>
+            <button type="button" class="msheet-toggle" id="m-set-auto-indent" aria-pressed="false">自動縮排</button>
+            <button type="button" class="msheet-toggle zh-only" id="m-set-guides" aria-pressed="false">行數參考線</button>
+            <button type="button" class="msheet-toggle eng-only" id="m-set-eng-guides" aria-pressed="true">顯示行號</button>
+            <button type="button" class="msheet-toggle eng-only" id="m-set-spellcheck" aria-pressed="false">英文拼字檢查</button>
+          </div>
+        </div>
+
+        <div class="msheet-group">
+          <div class="msheet-group-label">書寫字體</div>
+          <div class="msheet-segmented" role="group" aria-label="手機書寫字體">
+            <button type="button" class="mseg-btn is-active" data-font-opt="kai"><span class="zh-only">楷體</span><span class="eng-only">手寫體</span></button>
+            <button type="button" class="mseg-btn" data-font-opt="serif"><span class="zh-only">明體</span><span class="eng-only">襯線體</span></button>
+            <button type="button" class="mseg-btn" data-font-opt="sans"><span class="zh-only">黑體</span><span class="eng-only">無襯線</span></button>
+          </div>
+        </div>
+
+        <div class="msheet-group">
+          <div class="msheet-group-label">筆色</div>
+          <div class="msheet-ink-row" role="group" aria-label="手機筆色">
+            <button type="button" class="mink-btn is-active" data-ink-opt="black">
+              <span class="mink-swatch swatch-black" aria-hidden="true"></span>
+              <span>黑筆</span>
+            </button>
+            <button type="button" class="mink-btn" data-ink-opt="blue">
+              <span class="mink-swatch swatch-blue" aria-hidden="true"></span>
+              <span>深藍</span>
+            </button>
+            <button type="button" class="mink-btn" data-ink-opt="pencil">
+              <span class="mink-swatch swatch-pencil" aria-hidden="true"></span>
+              <span>鉛筆灰</span>
+            </button>
+          </div>
+        </div>
+
+        <div class="msheet-group">
+          <div class="msheet-group-label">答題卷資訊</div>
+          <label class="msheet-row">
+            <span>學年度</span>
+            <select id="m-select-year" aria-label="選擇學年度">
+              <option value="115">115</option>
+              <option value="114" selected>114</option>
+              <option value="113">113</option>
+              <option value="112">112</option>
+              <option value="111">111</option>
+              <option value="模">模擬</option>
+            </select>
+          </label>
+          <button type="button" class="msheet-action zh-only" id="m-act-sig">編輯考生簽名欄</button>
+          <button type="button" class="msheet-action zh-only" id="m-act-barcode">編輯應試號碼與姓名</button>
+        </div>
+
+        <div class="msheet-group">
+          <div class="msheet-group-label">操作</div>
+          <button type="button" class="msheet-action" id="m-act-load-sample">載入排版範例</button>
+          <button type="button" class="msheet-action" id="m-act-copy">複製本頁純文字</button>
+          <button type="button" class="msheet-action" id="m-act-export-txt">匯出雙面 .txt 草稿</button>
+          <button type="button" class="msheet-action is-primary" id="m-act-print">列印 / 存成 A3 PDF</button>
+          <button type="button" class="msheet-action is-danger" id="m-act-clear">清空本頁內容</button>
+        </div>
+      </div>
+    </div>
 
     <!-- 輕量提示訊息 -->
     <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
